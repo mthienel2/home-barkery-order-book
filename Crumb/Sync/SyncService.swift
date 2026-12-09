@@ -1,0 +1,290 @@
+import Foundation
+import Observation
+import SwiftData
+import Supabase
+
+/// Offline-first sync between SwiftData and Supabase (spec: "Offline").
+///
+/// - The app works fully without a network. Every local change sets `needsSync`.
+/// - On launch, when the app returns to the foreground and after edits, `syncNow()`:
+///     1. makes sure there is a Supabase session (anonymous; Sign in with Apple links it later),
+///     2. makes sure the bakery row exists (or adopts the server's after a reinstall),
+///     3. pushes dirty rows (upsert) and pending deletions, uploads new photos,
+///     4. pulls rows changed on the server since the last pull; last write wins by `updated_at`.
+@MainActor
+@Observable
+final class SyncService {
+    enum Status: Equatable { case notConfigured, idle, syncing, synced(Date), offline(String) }
+
+    private(set) var status: Status = .notConfigured
+    private var client: SupabaseClient?
+    private var container: ModelContainer?
+    private var isRunning = false
+
+    @ObservationIgnored private var saveObserver: NSObjectProtocol?
+    @ObservationIgnored private var pendingSync: Task<Void, Never>?
+
+    private var lastPull: Date? {
+        get { UserDefaults.standard.object(forKey: "sync.lastPull") as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: "sync.lastPull") }
+    }
+
+    var isConfigured: Bool { client != nil }
+
+    var statusText: String {
+        switch status {
+        case .notConfigured: "Backup not set up"
+        case .idle: "Not synced yet"
+        case .syncing: "Syncing…"
+        case .synced(let d): "Synced " + d.formatted(.relative(presentation: .named))
+        case .offline: "Offline · saved on this device"
+        }
+    }
+
+    init() {
+        guard
+            let urlString = Bundle.main.object(forInfoDictionaryKey: "SupabaseURL") as? String,
+            let url = URL(string: urlString), url.host != nil,
+            let key = Bundle.main.object(forInfoDictionaryKey: "SupabasePublishableKey") as? String, !key.isEmpty
+        else { return }
+        client = SupabaseClient(supabaseURL: url, supabaseKey: key)
+        status = .idle
+    }
+
+    func start(container: ModelContainer) async {
+        self.container = container
+        // Push local edits a couple of seconds after they're saved (debounced).
+        saveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleSync() }
+        }
+        await syncNow()
+    }
+
+    func scheduleSync(after seconds: Double = 2) {
+        guard client != nil, !isRunning else { return }
+        pendingSync?.cancel()
+        pendingSync = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            await self?.syncNow()
+        }
+    }
+
+    func syncNow() async {
+        guard let client, let container, !isRunning else { return }
+        isRunning = true
+        status = .syncing
+        defer { isRunning = false }
+        let context = container.mainContext
+        do {
+            let userID = try await ensureSession(client)
+            let bakery = try await ensureBakery(client, userID: userID, context: context)
+            try await push(client, bakery: bakery, context: context)
+            try await pull(client, bakery: bakery, context: context)
+            try context.save()
+            status = .synced(.now)
+        } catch {
+            status = .offline(error.localizedDescription)
+        }
+    }
+
+    // MARK: Session & bakery
+
+    private func ensureSession(_ client: SupabaseClient) async throws -> UUID {
+        if let session = try? await client.auth.session { return session.user.id }
+        // Requires "Allow anonymous sign-ins" in Supabase → Authentication → Sign In / Providers.
+        let session = try await client.auth.signInAnonymously()
+        return session.user.id
+    }
+
+    private func ensureBakery(_ client: SupabaseClient, userID: UUID, context: ModelContext) async throws -> Bakery {
+        guard let local = try context.fetch(FetchDescriptor<Bakery>()).first else {
+            throw SyncError.noLocalBakery
+        }
+        let remote: [BakeryRow] = try await client.from("bakeries").select().eq("owner_user_id", value: userID.uuidString).execute().value
+        if let server = remote.first, server.id != local.id {
+            // Reinstall with a surviving Keychain session: the server copy wins over fresh local defaults.
+            try adoptServerBakery(server, replacing: local, context: context)
+            lastPull = nil
+            return local
+        }
+        if remote.isEmpty { local.needsSync = true }
+        return local
+    }
+
+    private func adoptServerBakery(_ server: BakeryRow, replacing local: Bakery, context: ModelContext) throws {
+        let localOrders = try context.fetchCount(FetchDescriptor<Order>())
+        if localOrders == 0 {
+            try context.delete(model: ProductTemplate.self)
+            try context.delete(model: CapacityRule.self)
+        }
+        local.id = server.id
+        server.apply(to: local)
+        local.needsSync = false
+    }
+
+    // MARK: Push
+
+    private func push(_ client: SupabaseClient, bakery: Bakery, context: ModelContext) async throws {
+        let b = bakery.id
+        if bakery.needsSync {
+            try await client.from("bakeries").upsert(BakeryRow(bakery)).execute()
+            bakery.needsSync = false
+        }
+
+        let customers = try context.fetch(FetchDescriptor<Customer>(predicate: #Predicate { $0.needsSync == true }))
+        if !customers.isEmpty {
+            try await client.from("customers").upsert(customers.map { CustomerRow($0, bakery: b) }).execute()
+            customers.forEach { $0.needsSync = false }
+        }
+
+        let products = try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.needsSync == true }))
+        if !products.isEmpty {
+            try await client.from("products").upsert(products.map { ProductRow($0, bakery: b) }).execute()
+            products.forEach { $0.needsSync = false }
+        }
+
+        let rules = try context.fetch(FetchDescriptor<CapacityRule>(predicate: #Predicate { $0.needsSync == true }))
+        if !rules.isEmpty {
+            try await client.from("capacity_rules").upsert(rules.map { CapacityRuleRow($0, bakery: b) }).execute()
+            rules.forEach { $0.needsSync = false }
+        }
+
+        let blackouts = try context.fetch(FetchDescriptor<BlackoutDate>(predicate: #Predicate { $0.needsSync == true }))
+        if !blackouts.isEmpty {
+            try await client.from("blackout_dates").upsert(blackouts.map { BlackoutRow($0, bakery: b) }, onConflict: "id").execute()
+            blackouts.forEach { $0.needsSync = false }
+        }
+
+        let orders = try context.fetch(FetchDescriptor<Order>(predicate: #Predicate { $0.needsSync == true }))
+        for order in orders {
+            // Customers referenced by the order must exist first.
+            if let c = order.customer, c.needsSync {
+                try await client.from("customers").upsert(CustomerRow(c, bakery: b)).execute()
+                c.needsSync = false
+            }
+            try await client.from("orders").upsert(OrderRow(order, bakery: b)).execute()
+            if !order.items.isEmpty {
+                try await client.from("order_items").upsert(order.items.map { OrderItemRow($0, order: order.id, bakery: b) }).execute()
+            }
+            if !order.payments.isEmpty {
+                try await client.from("payments").upsert(order.payments.map { PaymentRow($0, order: order.id, bakery: b) }).execute()
+            }
+            for photo in order.photos where photo.storagePath == nil {
+                guard let data = photo.imageData else { continue }
+                let path = "\(b.uuidString.lowercased())/\(order.id.uuidString.lowercased())/\(photo.id.uuidString.lowercased()).jpg"
+                try await client.storage.from("order-photos").upload(path, data: data, options: FileOptions(contentType: "image/jpeg", upsert: true))
+                try await client.from("order_photos").upsert(OrderPhotoRow(id: photo.id, bakery_id: b, order_id: order.id, storage_path: path, kind: photo.kindRaw)).execute()
+                photo.storagePath = path
+            }
+            order.needsSync = false
+        }
+
+        let deletions = try context.fetch(FetchDescriptor<PendingDeletion>())
+        for d in deletions {
+            try await client.from(d.table).delete().eq("id", value: d.rowID.uuidString).execute()
+            context.delete(d)
+        }
+        try context.save()
+    }
+
+    // MARK: Pull
+
+    private func pull(_ client: SupabaseClient, bakery: Bakery, context: ModelContext) async throws {
+        let since = lastPull.map { $0.addingTimeInterval(-60) } ?? Date(timeIntervalSince1970: 0) // small overlap for clock skew
+        let sinceISO = since.ISO8601Format()
+        let started = Date.now
+        let b = bakery.id.uuidString
+
+        let customers: [CustomerRow] = try await client.from("customers").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        for row in customers {
+            let id = row.id
+            let local = try context.fetch(FetchDescriptor<Customer>(predicate: #Predicate { $0.id == id })).first
+            if let local {
+                if row.updated_at > local.updatedAt && !local.needsSync { row.apply(to: local) }
+            } else {
+                let c = Customer(id: row.id, name: row.name)
+                row.apply(to: c)
+                context.insert(c)
+            }
+        }
+
+        let products: [ProductRow] = try await client.from("products").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        for row in products {
+            let id = row.id
+            let local = try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.id == id })).first
+            if let local {
+                if row.updated_at > local.updatedAt && !local.needsSync { row.apply(to: local) }
+            } else {
+                let p = ProductTemplate(id: row.id, name: row.name)
+                row.apply(to: p)
+                context.insert(p)
+            }
+        }
+
+        let rules: [CapacityRuleRow] = try await client.from("capacity_rules").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        for row in rules {
+            let id = row.id
+            let local = try context.fetch(FetchDescriptor<CapacityRule>(predicate: #Predicate { $0.id == id })).first
+            if let local {
+                if row.updated_at > local.updatedAt && !local.needsSync { row.apply(to: local) }
+            } else {
+                let r = CapacityRule(id: row.id, scope: CapacityScope(rawValue: row.scope) ?? .day)
+                row.apply(to: r)
+                context.insert(r)
+            }
+        }
+
+        let blackouts: [BlackoutRow] = try await client.from("blackout_dates").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        for row in blackouts {
+            let id = row.id
+            if try context.fetch(FetchDescriptor<BlackoutDate>(predicate: #Predicate { $0.id == id })).first == nil,
+               let date = BlackoutRow.dayFormatter.date(from: row.date) {
+                let d = BlackoutDate(id: row.id, date: date, reason: row.reason)
+                d.needsSync = false
+                context.insert(d)
+            }
+        }
+
+        let orders: [OrderRow] = try await client.from("orders").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        for row in orders {
+            let id = row.id
+            let order: Order
+            if let local = try context.fetch(FetchDescriptor<Order>(predicate: #Predicate { $0.id == id })).first {
+                guard row.updated_at > local.updatedAt && !local.needsSync else { continue }
+                order = local
+            } else {
+                order = Order(id: row.id, pickupAt: row.pickup_at)
+                context.insert(order)
+            }
+            row.apply(to: order)
+            if let cid = row.customer_id {
+                order.customer = try context.fetch(FetchDescriptor<Customer>(predicate: #Predicate { $0.id == cid })).first
+            }
+            let oid = order.id.uuidString
+            let payments: [PaymentRow] = try await client.from("payments").select().eq("order_id", value: oid).execute().value
+            let known = Set(order.payments.map(\.id))
+            for p in payments where !known.contains(p.id) {
+                let entry = PaymentEntry(id: p.id, kind: PaymentKind(rawValue: p.kind) ?? .deposit, amount: p.amount,
+                                         method: PaymentMethod(rawValue: p.method) ?? .other, at: p.created_at)
+                entry.needsSync = false
+                order.payments.append(entry)
+            }
+            let items: [OrderItemRow] = try await client.from("order_items").select().eq("order_id", value: oid).execute().value
+            for i in items where !order.items.contains(where: { $0.id == i.id }) {
+                let pid = i.product_id
+                let product = try pid.flatMap { p in try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.id == p })).first }
+                order.items.append(OrderItem(id: i.id, product: product, options: i.options, qty: i.qty, unitPrice: i.unit_price))
+            }
+            // TODO(week 3): download photos from storage for orders created on another device.
+            order.needsSync = false
+        }
+
+        lastPull = started
+    }
+
+    enum SyncError: LocalizedError {
+        case noLocalBakery
+        var errorDescription: String? { "No local bakery yet." }
+    }
+}

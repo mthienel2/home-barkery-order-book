@@ -1,0 +1,17 @@
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+xcuserdata/
+DerivedData/
+build/
+*.xcresult
+.swiftpm/
+Package.resolved
+# Generated
+Crumb/Info.plist
+# Secrets
+Config/Secrets.xcconfig
+supabase/.temp/
+.env
+.DS_Store

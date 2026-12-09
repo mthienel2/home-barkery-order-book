@@ -1,0 +1,287 @@
+import SwiftUI
+import SwiftData
+
+/// Pricing tab: product templates with suggested price and hourly wage, plus business rates.
+/// Recipes / ingredients costing library lands in week 2.
+struct PricingScreen: View {
+    @Query(sort: \ProductTemplate.name) private var templates: [ProductTemplate]
+    @Query private var bakeries: [Bakery]
+    @Environment(\.modelContext) private var context
+    @State private var showRates = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ScreenHeader(title: "Pricing", subtitle: ratesSubtitle) {
+                        Button("Rates") { showRates = true }
+                            .buttonStyle(CompactAccentButtonStyle())
+                    }
+                    VStack(spacing: 10) {
+                        SectionTitle(text: "Products")
+                        ForEach(templates) { t in
+                            NavigationLink(value: t) { ProductRow(template: t, bakery: bakeries.first) }
+                                .buttonStyle(.plain)
+                        }
+                        Button("+ Add product", action: addProduct)
+                            .buttonStyle(SecondaryButtonStyle())
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                }
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .crumbScreen()
+            .navigationDestination(for: ProductTemplate.self) { ProductPricingView(template: $0) }
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showRates) {
+                if let bakery = bakeries.first { RatesSheet(bakery: bakery).presentationDetents([.medium, .large]) }
+            }
+        }
+    }
+
+    private var ratesSubtitle: String {
+        guard let b = bakeries.first else { return "" }
+        return "\(Money.format(b.hourlyRate))/hr · \(NSDecimalNumber(decimal: b.marginPct * 100).intValue)% margin · \(Money.format(b.overheadPerOrder)) overhead"
+    }
+
+    private func addProduct() {
+        let t = ProductTemplate(name: "New product", sizeOptions: [SizeOption(name: "Standard", servings: 12, batchMultiplier: 1, laborHours: 2)])
+        context.insert(t)
+        try? context.save()
+    }
+}
+
+private struct ProductRow: View {
+    let template: ProductTemplate
+    let bakery: Bakery?
+
+    var body: some View {
+        let size = template.sizeOptions.first
+        let breakdown = bakery.map { PricingEngine.price(template.pricingInput(size: size, designLevel: template.designLevels.first, bakery: $0)) }
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(template.name).font(.crumbBodyBold)
+                Text("\(template.sizeOptions.count) \(template.sizeOptions.count == 1 ? "size" : "sizes") · from \(size?.name ?? "—")")
+                    .font(.crumbLabel).foregroundStyle(Sprinkles.muted)
+            }
+            Spacer()
+            if let breakdown {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Money.format(breakdown.price)).font(.nunito(18, .black))
+                    if let wage = breakdown.effectiveHourly {
+                        Pill(text: "\(Money.format(wage))/hr", style: .mint)
+                    }
+                }
+            }
+        }
+        .foregroundStyle(Sprinkles.ink)
+        .crumbCard(vertical: 14, horizontal: 16)
+    }
+}
+
+/// Mockup: project/AppPricing.dc.html — design level, cost breakdown, suggested price and hourly wage.
+struct ProductPricingView: View {
+    @Bindable var template: ProductTemplate
+    @Query private var bakeries: [Bakery]
+    @Environment(\.modelContext) private var context
+    @State private var sizeID: UUID?
+    @State private var levelName = ""
+    @State private var showEditor = false
+
+    private var size: SizeOption? { template.sizeOptions.first { $0.id == sizeID } ?? template.sizeOptions.first }
+    private var level: DesignLevelOption? { template.designLevels.first { $0.name == levelName } ?? template.designLevels.first }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(size?.name ?? template.name).font(.screenTitle).accessibilityAddTraits(.isHeader)
+                    Text("Pricing › \(template.name)").font(.crumbLabel).foregroundStyle(Sprinkles.muted)
+                }
+                if template.sizeOptions.count > 1 {
+                    FlowLayout(spacing: 8) {
+                        ForEach(template.sizeOptions) { s in
+                            Chip(title: s.name, isSelected: s.id == size?.id) { sizeID = s.id }
+                        }
+                    }
+                }
+                if !template.designLevels.isEmpty {
+                    FieldLabel(text: "Design level")
+                    PillSegmented(options: template.designLevels.map(\.name), selection: $levelName) { $0 }
+                }
+                if let bakery = bakeries.first {
+                    let b = PricingEngine.price(template.pricingInput(size: size, designLevel: level, bakery: bakery))
+                    breakdownCard(b)
+                    resultCard(b)
+                }
+                Button("Edit product") { showEditor = true }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+            .padding(20)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+        }
+        .crumbScreen()
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Sprinkles.background, for: .navigationBar)
+        .onAppear { if levelName.isEmpty { levelName = template.designLevels.dropFirst().first?.name ?? template.designLevels.first?.name ?? "" } }
+        .sheet(isPresented: $showEditor) { ProductEditor(template: template) }
+    }
+
+    private func breakdownCard(_ b: PricingEngine.Breakdown) -> some View {
+        VStack(spacing: 12) {
+            DetailRow(label: "Ingredients", value: Money.format(b.ingredientCost, cents: true))
+            DetailRow(label: "Packaging", value: Money.format(b.packagingCost, cents: true))
+            DetailRow(label: "Overhead", value: Money.format(b.overheadPerOrder, cents: true))
+            DetailRow(label: "Labor · \(b.laborHours.formatted()) h at \(Money.format(b.hourlyRate))", value: Money.format(b.laborCost, cents: true))
+            CrumbDivider()
+            DetailRow(label: "Cost", value: Money.format(b.cost, cents: true))
+            DetailRow(label: "Margin · \(NSDecimalNumber(decimal: b.marginPct * 100).intValue)%", value: "+\(Money.format(b.marginAmount, cents: true))")
+        }
+        .crumbCard()
+    }
+
+    private func resultCard(_ b: PricingEngine.Breakdown) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Suggested price").font(.crumbLabel)
+                Text(Money.format(b.price)).font(.bigNumber(40))
+            }
+            Spacer()
+            if let wage = b.effectiveHourly {
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("You earn").font(.crumbLabel)
+                    Text("\(Money.format(wage))/hr").font(.bigNumber(28))
+                }
+            }
+        }
+        .foregroundStyle(Sprinkles.onMint)
+        .crumbCard(padding: 20, fill: Sprinkles.mint, shadow: false)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Editors
+
+struct RatesSheet: View {
+    @Bindable var bakery: Bakery
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    DecimalField(title: "Hourly rate ($)", value: $bakery.hourlyRate)
+                    PercentField(title: "Target margin", value: $bakery.marginPct)
+                    DecimalField(title: "Overhead per order ($)", value: $bakery.overheadPerOrder)
+                    DecimalField(title: "Round prices to ($)", value: $bakery.roundingStep)
+                } footer: {
+                    Text("Price = (ingredients + packaging + overhead + hours × rate) × (1 + margin), rounded to your step.")
+                }
+            }
+            .font(.crumbBody)
+            .scrollContentBackground(.hidden)
+            .background(Sprinkles.background)
+            .navigationTitle("Rates")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { bakery.updatedAt = .now; bakery.needsSync = true; dismiss() }
+                }
+            }
+        }
+    }
+}
+
+struct ProductEditor: View {
+    @Bindable var template: ProductTemplate
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Product") {
+                    TextField("Name", text: $template.name)
+                    DecimalField(title: "Ingredients per batch ($)", value: $template.manualIngredientCost)
+                    DecimalField(title: "Packaging ($)", value: $template.packagingCost)
+                }
+                Section {
+                    ForEach($template.sizeOptions) { $size in
+                        VStack(alignment: .leading) {
+                            TextField("Size name", text: $size.name).font(.crumbBodyBold)
+                            Stepper("Serves \(size.servings)", value: $size.servings, in: 1...300)
+                            DecimalField(title: "Batches", value: $size.batchMultiplier)
+                            DecimalField(title: "Labor hours", value: $size.laborHours)
+                            DecimalField(title: "Cake units", value: $size.capacityUnits)
+                        }
+                    }
+                    .onDelete { template.sizeOptions.remove(atOffsets: $0) }
+                    Button("Add size") {
+                        template.sizeOptions.append(SizeOption(name: "New size", servings: 12, batchMultiplier: 1, laborHours: template.baseLaborHours))
+                    }
+                } header: { Text("Sizes") } footer: {
+                    Text("Batches scale ingredient cost: an 8″ layer is 1.0, a 10″ layer is about 1.56 (by pan area).")
+                }
+                Section("Design levels") {
+                    ForEach($template.designLevels) { $level in
+                        HStack {
+                            TextField("Level", text: $level.name)
+                            DecimalField(title: "+ hours", value: $level.extraHours).frame(maxWidth: 150)
+                        }
+                    }
+                }
+                Section("Flavors") {
+                    TextField("Comma-separated", text: Binding(
+                        get: { template.flavorOptions.joined(separator: ", ") },
+                        set: { template.flavorOptions = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+                    ))
+                }
+            }
+            .font(.crumbBody)
+            .scrollContentBackground(.hidden)
+            .background(Sprinkles.background)
+            .navigationTitle("Edit product")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { template.updatedAt = .now; template.needsSync = true; try? context.save(); dismiss() }
+                }
+            }
+        }
+    }
+}
+
+struct DecimalField: View {
+    let title: String
+    @Binding var value: Decimal
+    var body: some View {
+        HStack {
+            Text(title).foregroundStyle(Sprinkles.muted)
+            Spacer()
+            TextField(title, value: $value, format: .number)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .font(.crumbBodyBold)
+        }
+    }
+}
+
+struct PercentField: View {
+    let title: String
+    @Binding var value: Decimal
+    var body: some View {
+        HStack {
+            Text(title).foregroundStyle(Sprinkles.muted)
+            Spacer()
+            TextField(title, value: Binding(get: { value * 100 }, set: { value = $0 / 100 }), format: .number)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .font(.crumbBodyBold)
+            Text("%")
+        }
+    }
+}

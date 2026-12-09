@@ -1,0 +1,372 @@
+import SwiftUI
+import SwiftData
+import PhotosUI
+import UIKit
+
+/// Mockup: project/AppMore.dc.html — bakery profile, Storefront upgrade card, Customers,
+/// Products, Business profile, Capacity, Deposits, Backup & export.
+struct MoreScreen: View {
+    @Query private var bakeries: [Bakery]
+    @Query private var customers: [Customer]
+    @Query private var templates: [ProductTemplate]
+    @Query private var orders: [Order]
+    @Environment(SyncService.self) private var sync
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ScreenHeader(title: "More")
+                    VStack(spacing: 14) {
+                        profileCard
+                        storefrontCard
+                        VStack(spacing: 0) {
+                            link("Customers", "Contacts, allergies, birthdays", count: customers.count) { CustomersView() }
+                            CrumbDivider().padding(.horizontal, 16)
+                            link("Products & recipes", "Templates and ingredient costs", count: templates.count) { ProductsListView() }
+                            CrumbDivider().padding(.horizontal, 16)
+                            link("Business profile", "Logo, city, payment handles") { if let b = bakeries.first { BusinessProfileView(bakery: b) } }
+                        }
+                        .crumbCard(padding: 0)
+                        VStack(spacing: 0) {
+                            link("Capacity", "Orders per day and week") { CapacitySettingsView() }
+                            CrumbDivider().padding(.horizontal, 16)
+                            link("Deposits", depositSubtitle) { if let b = bakeries.first { DepositSettingsView(bakery: b) } }
+                            CrumbDivider().padding(.horizontal, 16)
+                            link("Backup & export", sync.statusText + " · export CSV") { BackupView() }
+                        }
+                        .crumbCard(padding: 0)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                }
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .crumbScreen()
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private var depositSubtitle: String {
+        guard let b = bakeries.first else { return "" }
+        return "Default \(NSDecimalNumber(decimal: b.depositPctDefault * 100).intValue)%, reminders"
+    }
+
+    private var profileCard: some View {
+        HStack(spacing: 14) {
+            Group {
+                if let data = bakeries.first?.logoData, let img = UIImage(data: data) {
+                    Image(uiImage: img).resizable().scaledToFill()
+                } else {
+                    Text(String((bakeries.first?.name.first ?? "C"))).font(.nunito(22, .black))
+                }
+            }
+            .frame(width: 56, height: 56)
+            .background(Circle().fill(Sprinkles.softPink))
+            .clipShape(Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(bakeries.first.map { $0.name.isEmpty ? "Your bakery name" : $0.name } ?? "Your bakery")
+                    .font(.nunito(18, .black))
+                Text("Pro · trial").font(.crumbLabel).foregroundStyle(Sprinkles.muted) // TODO(week 4): RevenueCat renewal date
+            }
+            Spacer()
+        }
+        .crumbCard()
+    }
+
+    @ViewBuilder private var storefrontCard: some View {
+        // Spec: Storefront is offered once a baker has 10+ orders logged.
+        if orders.count >= 10 {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Get your own shop page").font(.nunito(17, .black))
+                    Text("Storefront tier · instant cake quotes").font(.crumbLabel).opacity(0.9)
+                }
+                Spacer()
+                Text("Soon").font(.crumbPill).padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Capsule().fill(.white.opacity(0.25)))
+            }
+            .foregroundStyle(.white)
+            .crumbCard(fill: Sprinkles.accent, shadow: false)
+        }
+    }
+
+    private func link<Destination: View>(_ title: String, _ subtitle: String, count: Int? = nil, @ViewBuilder destination: @escaping () -> Destination) -> some View {
+        NavigationLink(destination: destination) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.crumbBodyBold)
+                    Text(subtitle).font(.crumbLabel).foregroundStyle(Sprinkles.muted)
+                }
+                Spacer()
+                if let count { Text("\(count)").font(.crumbLabelBold).foregroundStyle(Sprinkles.muted) }
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Sprinkles.muted)
+            }
+            .foregroundStyle(Sprinkles.ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Products (pushed from More; the Pricing tab has its own stack)
+
+struct ProductsListView: View {
+    @Query(sort: \ProductTemplate.name) private var templates: [ProductTemplate]
+
+    var body: some View {
+        List(templates) { t in
+            NavigationLink(t.name) { ProductPricingView(template: t) }
+        }
+        .font(.crumbBody)
+        .scrollContentBackground(.hidden)
+        .background(Sprinkles.background)
+        .navigationTitle("Products")
+    }
+}
+
+// MARK: - Customers
+
+struct CustomersView: View {
+    @Query(sort: \Customer.name) private var customers: [Customer]
+    @State private var search = ""
+
+    var body: some View {
+        List {
+            if !upcomingBirthdays.isEmpty {
+                Section("Birthdays in the next 30 days") {
+                    ForEach(upcomingBirthdays) { c in
+                        NavigationLink(c.name) { CustomerDetailView(customer: c) }
+                    }
+                }
+            }
+            Section {
+                ForEach(filtered) { c in
+                    NavigationLink { CustomerDetailView(customer: c) } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(c.name).font(.crumbBodyBold)
+                                Text("\(c.orders.count) orders").font(.crumbLabel).foregroundStyle(Sprinkles.muted)
+                            }
+                            Spacer()
+                            Text(Money.format(c.totalSpent)).font(.crumbBodyBold)
+                        }
+                    }
+                }
+            }
+        }
+        .searchable(text: $search)
+        .font(.crumbBody)
+        .scrollContentBackground(.hidden)
+        .background(Sprinkles.background)
+        .navigationTitle("Customers")
+    }
+
+    private var filtered: [Customer] {
+        search.isEmpty ? customers : customers.filter { $0.name.localizedCaseInsensitiveContains(search) }
+    }
+
+    private var upcomingBirthdays: [Customer] {
+        let cal = Calendar.current
+        return customers.filter { c in
+            guard let b = c.birthday else { return false }
+            let comps = cal.dateComponents([.month, .day], from: b)
+            guard let next = cal.nextDate(after: cal.startOfDay(for: .now).addingTimeInterval(-1), matching: comps, matchingPolicy: .nextTime) else { return false }
+            return next.timeIntervalSinceNow < 30 * 86400
+        }
+    }
+}
+
+struct CustomerDetailView: View {
+    @Bindable var customer: Customer
+    @State private var hasBirthday = false
+
+    var body: some View {
+        Form {
+            Section("Contact") {
+                TextField("Name", text: $customer.name)
+                TextField("Phone", text: $customer.phone).keyboardType(.phonePad)
+                TextField("Email", text: $customer.email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+            }
+            Section("Allergies") {
+                TextField("e.g. tree nuts", text: $customer.allergies, axis: .vertical)
+            }
+            Section("Birthday") {
+                Toggle("Remind me", isOn: $hasBirthday)
+                if hasBirthday {
+                    DatePicker("Birthday", selection: Binding(get: { customer.birthday ?? .now }, set: { customer.birthday = $0 }), displayedComponents: .date)
+                }
+            }
+            Section("Notes") { TextField("Notes", text: $customer.notes, axis: .vertical) }
+            Section("Orders · \(Money.format(customer.totalSpent)) spent") {
+                ForEach(customer.orders.sorted { $0.pickupAt > $1.pickupAt }) { o in
+                    HStack {
+                        Text(o.title.isEmpty ? "Order" : o.title)
+                        Spacer()
+                        Text(o.pickupAt.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(Sprinkles.muted)
+                    }
+                }
+            }
+        }
+        .font(.crumbBody)
+        .scrollContentBackground(.hidden)
+        .background(Sprinkles.background)
+        .navigationTitle(customer.shortName)
+        .onAppear { hasBirthday = customer.birthday != nil }
+        .onChange(of: hasBirthday) { _, on in if !on { customer.birthday = nil } else if customer.birthday == nil { customer.birthday = .now } }
+        .onDisappear { customer.updatedAt = .now; customer.needsSync = true }
+    }
+}
+
+// MARK: - Settings
+
+struct BusinessProfileView: View {
+    @Bindable var bakery: Bakery
+    @State private var logoItem: PhotosPickerItem?
+
+    var body: some View {
+        Form {
+            Section("Bakery") {
+                TextField("Bakery name", text: $bakery.name)
+                TextField("City", text: $bakery.city)
+                TextField("Short bio", text: $bakery.bio, axis: .vertical)
+                PhotosPicker(bakery.logoData == nil ? "Add logo" : "Change logo", selection: $logoItem, matching: .images)
+            }
+            Section {
+                ForEach(PaymentMethod.allCases.filter { $0 != .cash && $0 != .card && $0 != .other }) { m in
+                    TextField(m.title, text: Binding(
+                        get: { bakery.paymentHandles[m.title] ?? "" },
+                        set: { bakery.paymentHandles[m.title] = $0.isEmpty ? nil : $0 }
+                    ))
+                }
+            } header: { Text("Payment handles") } footer: { Text("Printed on quotes and invoices.") }
+        }
+        .font(.crumbBody)
+        .scrollContentBackground(.hidden)
+        .background(Sprinkles.background)
+        .navigationTitle("Business profile")
+        .onChange(of: logoItem) { _, item in
+            Task {
+                if let data = try? await item?.loadTransferable(type: Data.self) {
+                    bakery.logoData = ImageDownscaler.jpeg(from: data, maxDimension: 512)
+                }
+            }
+        }
+        .onDisappear { bakery.updatedAt = .now; bakery.needsSync = true }
+    }
+}
+
+struct DepositSettingsView: View {
+    @Bindable var bakery: Bakery
+
+    var body: some View {
+        Form {
+            Section {
+                PercentField(title: "Default deposit", value: $bakery.depositPctDefault)
+                Stepper("Balance reminder \(bakery.balanceReminderDays) days before pickup", value: $bakery.balanceReminderDays, in: 0...14)
+            } footer: {
+                Text("You’ll also get a “pickup tomorrow” reminder the evening before, and a nudge if a quoted deposit hasn’t come in after 2 days.")
+            }
+            Section {
+                Button("Allow notifications") { Task { await ReminderScheduler.requestAuthorization() } }
+            }
+        }
+        .font(.crumbBody)
+        .scrollContentBackground(.hidden)
+        .background(Sprinkles.background)
+        .navigationTitle("Deposits")
+        .onDisappear { bakery.updatedAt = .now; bakery.needsSync = true }
+    }
+}
+
+struct CapacitySettingsView: View {
+    @Query private var rules: [CapacityRule]
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        Form {
+            Section {
+                limitRow("Orders per day", scope: .day)
+                limitRow("Orders per week", scope: .week)
+            } footer: {
+                Text("Crumb warns you when a new order goes over a limit. It never blocks you.")
+            }
+            Section {
+                unitsRow("Cake units per day", scope: .day)
+                unitsRow("Cake units per week", scope: .week)
+            } header: { Text("Cake units (optional)") } footer: {
+                Text("Set units on each product size, e.g. a two-tier cake = 2, a dozen cookies = 0.5.")
+            }
+        }
+        .font(.crumbBody)
+        .scrollContentBackground(.hidden)
+        .background(Sprinkles.background)
+        .navigationTitle("Capacity")
+    }
+
+    private func rule(_ scope: CapacityScope) -> CapacityRule {
+        if let r = rules.first(where: { $0.scope == scope }) { return r }
+        let r = CapacityRule(scope: scope)
+        context.insert(r)
+        return r
+    }
+
+    private func limitRow(_ title: String, scope: CapacityScope) -> some View {
+        let r = rules.first { $0.scope == scope }
+        return Stepper(value: Binding(
+            get: { r?.limitOrders ?? 0 },
+            set: { let rr = rule(scope); rr.limitOrders = $0 == 0 ? nil : $0; rr.updatedAt = .now; rr.needsSync = true }
+        ), in: 0...100) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(r?.limitOrders.map(String.init) ?? "No limit").font(.crumbBodyBold)
+            }
+        }
+    }
+
+    private func unitsRow(_ title: String, scope: CapacityScope) -> some View {
+        let r = rules.first { $0.scope == scope }
+        return HStack {
+            Text(title)
+            Spacer()
+            TextField("No limit", value: Binding(
+                get: { r?.limitUnits },
+                set: { let rr = rule(scope); rr.limitUnits = $0; rr.updatedAt = .now; rr.needsSync = true }
+            ), format: .number)
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.trailing)
+            .font(.crumbBodyBold)
+        }
+    }
+}
+
+struct BackupView: View {
+    @Environment(SyncService.self) private var sync
+    @Query(sort: \Order.pickupAt) private var orders: [Order]
+    @Query(sort: \Customer.name) private var customers: [Customer]
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Status", value: sync.statusText)
+                Button("Sync now") { Task { await sync.syncNow() } }
+                    .disabled(!sync.isConfigured)
+            } header: { Text("Cloud backup") } footer: {
+                Text("Your order book lives on this device and is backed up to Crumb’s cloud. Sign in with Apple to use it on more devices (coming soon).")
+            }
+            Section("Export") {
+                ShareLink("Export orders (CSV)", item: CSVFile(name: "crumb-orders.csv", text: CSVExporter.orders(orders)), preview: SharePreview("crumb-orders.csv"))
+                ShareLink("Export customers (CSV)", item: CSVFile(name: "crumb-customers.csv", text: CSVExporter.customers(customers)), preview: SharePreview("crumb-customers.csv"))
+            }
+        }
+        .font(.crumbBody)
+        .scrollContentBackground(.hidden)
+        .background(Sprinkles.background)
+        .navigationTitle("Backup & export")
+    }
+}

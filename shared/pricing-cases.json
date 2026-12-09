@@ -1,0 +1,40 @@
+{
+  "_comment": "Shared pricing test cases. Run by the Swift tests (CrumbTests/PricingEngineTests.swift) and, from Phase 2, the TypeScript shop tests. Money values are strings so both languages parse them exactly. expected.effective_hourly is rounded half-up to cents; null when labor_hours is 0.",
+  "cases": [
+    {
+      "name": "Spec worked example: 8in two-layer, Detailed",
+      "input": { "ingredient_cost": "14", "packaging_cost": "4", "overhead_per_order": "3", "labor_hours": "3.5", "hourly_rate": "25", "margin_pct": "0.20", "rounding_step": "5" },
+      "expected": { "cost": "108.50", "raw_price": "130.20", "price": "130", "effective_hourly": "31.14" }
+    },
+    {
+      "name": "6in cake, Simple, rounds up to next $5",
+      "input": { "ingredient_cost": "9", "packaging_cost": "3", "overhead_per_order": "3", "labor_hours": "2", "hourly_rate": "25", "margin_pct": "0.20", "rounding_step": "5" },
+      "expected": { "cost": "65", "raw_price": "78", "price": "80", "effective_hourly": "32.50" }
+    },
+    {
+      "name": "Dozen cookies, $1 rounding step",
+      "input": { "ingredient_cost": "7.25", "packaging_cost": "2.50", "overhead_per_order": "0", "labor_hours": "1.5", "hourly_rate": "20", "margin_pct": "0.15", "rounding_step": "1" },
+      "expected": { "cost": "39.75", "raw_price": "45.7125", "price": "46", "effective_hourly": "24.17" }
+    },
+    {
+      "name": "No margin, rounding off (step 0 keeps cents)",
+      "input": { "ingredient_cost": "10", "packaging_cost": "0", "overhead_per_order": "2", "labor_hours": "1", "hourly_rate": "30", "margin_pct": "0", "rounding_step": "0" },
+      "expected": { "cost": "42", "raw_price": "42", "price": "42", "effective_hourly": "30.00" }
+    },
+    {
+      "name": "Exact tie rounds half-up",
+      "input": { "ingredient_cost": "32.50", "packaging_cost": "0", "overhead_per_order": "0", "labor_hours": "4", "hourly_rate": "25", "margin_pct": "0", "rounding_step": "5" },
+      "expected": { "cost": "132.50", "raw_price": "132.50", "price": "135", "effective_hourly": "25.63" }
+    },
+    {
+      "name": "Zero labor hours has no hourly wage",
+      "input": { "ingredient_cost": "20", "packaging_cost": "2", "overhead_per_order": "0", "labor_hours": "0", "hourly_rate": "25", "margin_pct": "0.25", "rounding_step": "5" },
+      "expected": { "cost": "22", "raw_price": "27.50", "price": "30", "effective_hourly": null }
+    },
+    {
+      "name": "10in layer scaled by pan area (14 x 1.5625), Elaborate",
+      "input": { "ingredient_cost": "21.875", "packaging_cost": "6", "overhead_per_order": "3", "labor_hours": "6.5", "hourly_rate": "25", "margin_pct": "0.20", "rounding_step": "5" },
+      "expected": { "cost": "193.375", "raw_price": "232.05", "price": "230", "effective_hourly": "30.63" }
+    }
+  ]
+}

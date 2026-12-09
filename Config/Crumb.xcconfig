@@ -1,0 +1,5 @@
+// Shared build settings. The Supabase publishable key is safe to ship in the app: RLS protects the data.
+// To point a local build at another project, put overrides in Config/Secrets.xcconfig (gitignored).
+SUPABASE_URL = https:/$()/aoxabllbrpnstrrnnmwk.supabase.co
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_jRkXjJMxD4LzvjsffjtFOg_bXOVINjD
+#include? "Secrets.xcconfig"
