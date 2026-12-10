@@ -437,10 +437,19 @@ struct CustomerPicker: View {
     @State private var search = ""
     @State private var newName = ""
     @State private var newPhone = ""
+    @State private var showContacts = false
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Button {
+                        showContacts = true
+                    } label: {
+                        Label("Pick from Contacts", systemImage: "person.crop.circle.badge.plus")
+                            .font(.crumbBodyBold)
+                    }
+                }
                 Section("New customer") {
                     TextField("Name", text: $newName).textContentType(.name)
                     TextField("Phone (optional)", text: $newPhone).keyboardType(.phonePad)
@@ -452,7 +461,6 @@ struct CustomerPicker: View {
                     }
                     .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                // TODO(week 2): "Pick from Contacts" via CNContactPickerViewController.
                 Section("Your customers") {
                     ForEach(filtered) { c in
                         Button {
@@ -478,11 +486,35 @@ struct CustomerPicker: View {
             .navigationTitle("Customer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .contactPicker(isPresented: $showContacts, onPick: useContact)
         }
     }
 
     private var filtered: [Customer] {
         search.isEmpty ? customers : customers.filter { $0.name.localizedCaseInsensitiveContains(search) }
+    }
+
+    /// Reuses an existing customer with the same phone number (or exact name), else creates one.
+    private func useContact(_ picked: PickedContact) {
+        let digits = Customer.digits(picked.phone)
+        let match = customers.first { c in
+            (!digits.isEmpty && Customer.digits(c.phone).hasSuffix(String(digits.suffix(10))))
+            || c.name.caseInsensitiveCompare(picked.name) == .orderedSame
+        }
+        let customer = match ?? {
+            let c = Customer(name: picked.name)
+            context.insert(c)
+            return c
+        }()
+        if customer.phone.isEmpty { customer.phone = picked.phone }
+        if customer.email.isEmpty { customer.email = picked.email }
+        if customer.birthday == nil { customer.birthday = picked.birthday }
+        customer.updatedAt = .now
+        customer.needsSync = true
+        try? context.save()
+        BirthdayReminders.reschedule(customers: customers + (match == nil ? [customer] : []))
+        selection = customer
+        dismiss()
     }
 }
 

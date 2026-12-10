@@ -183,6 +183,8 @@ struct CustomersView: View {
 
 struct CustomerDetailView: View {
     @Bindable var customer: Customer
+    @Environment(\.modelContext) private var context
+    @Query private var allCustomers: [Customer]
     @State private var hasBirthday = false
 
     var body: some View {
@@ -218,7 +220,12 @@ struct CustomerDetailView: View {
         .navigationTitle(customer.shortName)
         .onAppear { hasBirthday = customer.birthday != nil }
         .onChange(of: hasBirthday) { _, on in if !on { customer.birthday = nil } else if customer.birthday == nil { customer.birthday = .now } }
-        .onDisappear { customer.updatedAt = .now; customer.needsSync = true }
+        .onDisappear {
+            customer.updatedAt = .now
+            customer.needsSync = true
+            try? context.save()
+            BirthdayReminders.reschedule(customers: allCustomers)
+        }
     }
 }
 

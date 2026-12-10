@@ -348,7 +348,15 @@ final class SyncService {
                 let product = try pid.flatMap { p in try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.id == p })).first }
                 order.items.append(OrderItem(id: i.id, product: product, options: i.options, qty: i.qty, unitPrice: i.unit_price))
             }
-            // TODO(week 3): download photos from storage for orders created on another device.
+            // Photos added on another device: download any we don't have yet.
+            let photoRows: [OrderPhotoRecord] = try await client.from("order_photos").select().eq("order_id", value: oid).execute().value
+            let localPhotoIDs = Set(order.photos.map(\.id))
+            for p in photoRows where !localPhotoIDs.contains(p.id) {
+                guard let data = try? await client.storage.from("order-photos").download(path: p.storage_path) else { continue }
+                let photo = OrderPhoto(id: p.id, kind: PhotoKind(rawValue: p.kind) ?? .inspiration, imageData: data)
+                photo.storagePath = p.storage_path
+                order.photos.append(photo)
+            }
             order.needsSync = false
         }
 

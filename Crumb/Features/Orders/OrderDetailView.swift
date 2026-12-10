@@ -120,6 +120,9 @@ struct OrderDetailView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(order.photos.sorted { $0.createdAt < $1.createdAt }) { photo in
                     PhotoTile(photo: photo)
+                        .contextMenu {
+                            Button("Remove photo", systemImage: "trash", role: .destructive) { removePhoto(photo) }
+                        }
                 }
                 if order.photos.count < 6 {
                     PhotosPicker(selection: $photoItems, maxSelectionCount: 6 - order.photos.count, matching: .images) {
@@ -192,6 +195,15 @@ struct OrderDetailView: View {
         order.touch()
         try? context.save()
         ReminderScheduler.reschedule(for: order, bakery: bakeries.first)
+    }
+
+    private func removePhoto(_ photo: OrderPhoto) {
+        if photo.storagePath != nil {
+            context.insert(PendingDeletion(table: "order_photos", rowID: photo.id))
+        }
+        order.photos.removeAll { $0.id == photo.id }
+        context.delete(photo)
+        save()
     }
 
     private func addPhotos(_ items: [PhotosPickerItem]) async {

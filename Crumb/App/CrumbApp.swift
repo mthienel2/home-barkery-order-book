@@ -34,6 +34,7 @@ struct CrumbApp: App {
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(SyncService.self) private var sync
+    @Query private var customers: [Customer]
     @State private var tab: AppTab = .today
     @State private var showNewOrder = false
     @AppStorage("hasSeenPaywall") private var hasSeenPaywall = false
@@ -61,7 +62,10 @@ struct RootView: View {
         }
         .tint(Sprinkles.accent)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { sync.scheduleSync(after: 0) }
+            if phase == .active {
+                sync.scheduleSync(after: 0)
+                BirthdayReminders.reschedule(customers: customers)
+            }
         }
         .sheet(isPresented: $showNewOrder) {
             NewOrderView()
