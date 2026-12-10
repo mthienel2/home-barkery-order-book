@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 /// Mockup: project/AppCalendar.dc.html — month grid shaded by load (has orders, full, blocked)
-/// and the selected day's pickups. Week and day views follow in week 2.
+/// and the selected day's pickups, plus a week view (load per day) and a day view (pickup timeline).
 /// iPad: grid beside the day list.
 struct CalendarScreen: View {
     var onNewOrder: () -> Void
@@ -15,6 +15,7 @@ struct CalendarScreen: View {
 
     @State private var month = Calendar.current.dateInterval(of: .month, for: .now)!.start
     @State private var selectedDay = Calendar.current.startOfDay(for: .now)
+    @State private var mode: CalendarMode = .month
 
     private let cal = Calendar.current
     private var planner: CapacityPlanner { CapacityPlanner(orders: orders, rules: rules, blackouts: blackouts) }
@@ -28,16 +29,31 @@ struct CalendarScreen: View {
                             .buttonStyle(CompactAccentButtonStyle())
                             .accessibilityLabel("New order")
                     }
+                    PillSegmented(options: CalendarMode.allCases, selection: $mode) { $0.rawValue }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
                     Group {
-                        if sizeClass == .regular {
-                            HStack(alignment: .top, spacing: 20) {
-                                VStack(spacing: 10) { monthCard; legend }.frame(maxWidth: 460)
-                                dayList.frame(maxWidth: .infinity)
+                        switch mode {
+                        case .month:
+                            if sizeClass == .regular {
+                                HStack(alignment: .top, spacing: 20) {
+                                    VStack(spacing: 10) { monthCard; legend }.frame(maxWidth: 460)
+                                    dayList.frame(maxWidth: .infinity)
+                                }
+                            } else {
+                                VStack(spacing: 14) { monthCard; legend; dayList }
                             }
-                        } else {
-                            VStack(spacing: 14) { monthCard; legend; dayList }
+                        case .week:
+                            WeekView(anchor: $selectedDay, orders: orders, planner: planner) { day in
+                                selectedDay = day
+                                mode = .day
+                            }
+                        case .day:
+                            DayTimelineView(day: $selectedDay, orders: orders, planner: planner)
                         }
                     }
+                    .frame(maxWidth: mode == .month ? .infinity : 720)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
                     .padding(.bottom, 24)

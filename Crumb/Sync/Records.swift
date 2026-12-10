@@ -76,6 +76,7 @@ struct ProductRecord: Codable {
     var base_labor_h: Decimal
     var packaging_cost: Decimal
     var manual_ingredient_cost: Decimal
+    var recipe_id: UUID?
     var size_options: [SizeOption]
     var flavor_options: [String]
     var design_levels: [DesignLevelOption]
@@ -87,6 +88,7 @@ struct ProductRecord: Codable {
     @MainActor init(_ p: ProductTemplate, bakery: UUID) {
         id = p.id; bakery_id = bakery; name = p.name; category = p.category
         base_labor_h = p.baseLaborHours; packaging_cost = p.packagingCost; manual_ingredient_cost = p.manualIngredientCost
+        recipe_id = p.recipe?.id
         size_options = p.sizeOptions; flavor_options = p.flavorOptions; design_levels = p.designLevels
         show_price = p.showPrice; min_lead_days = p.minLeadDays; is_public = p.isPublic; updated_at = p.updatedAt
     }
@@ -249,4 +251,49 @@ struct OrderPhotoRecord: Codable {
     var order_id: UUID
     var storage_path: String
     var kind: String
+}
+
+struct IngredientRecord: Codable {
+    var id: UUID
+    var bakery_id: UUID
+    var name: String
+    var purchase_unit: String
+    var purchase_qty: Decimal
+    var purchase_cost: Decimal
+    var updated_at: Date
+
+    @MainActor init(_ i: Ingredient, bakery: UUID) {
+        id = i.id; bakery_id = bakery; name = i.name; purchase_unit = i.purchaseUnit
+        purchase_qty = i.purchaseQty; purchase_cost = i.purchaseCost; updated_at = i.updatedAt
+    }
+
+    @MainActor func apply(to i: Ingredient) {
+        i.name = name; i.purchaseUnit = purchase_unit; i.purchaseQty = purchase_qty; i.purchaseCost = purchase_cost
+        i.updatedAt = updated_at; i.needsSync = false
+    }
+}
+
+struct RecipeRecord: Codable {
+    var id: UUID
+    var bakery_id: UUID
+    var name: String
+    var yield_note: String
+    var updated_at: Date
+
+    @MainActor init(_ r: Recipe, bakery: UUID) {
+        id = r.id; bakery_id = bakery; name = r.name; yield_note = r.yieldNote; updated_at = r.updatedAt
+    }
+
+    @MainActor func apply(to r: Recipe) {
+        r.name = name; r.yieldNote = yield_note; r.updatedAt = updated_at; r.needsSync = false
+    }
+}
+
+struct RecipeItemRecord: Codable {
+    var id: UUID
+    var bakery_id: UUID
+    var recipe_id: UUID
+    var ingredient_id: UUID
+    var qty: Decimal
+    var unit: String
 }

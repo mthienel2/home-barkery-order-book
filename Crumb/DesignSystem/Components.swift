@@ -317,3 +317,16 @@ struct FlowLayout: Layout {
         }
     }
 }
+
+// MARK: - Read-only mode (lapsed subscription: view and export only)
+
+private struct ReadOnlyKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var isReadOnly: Bool {
+        get { self[ReadOnlyKey.self] }
+        set { self[ReadOnlyKey.self] = newValue }
+    }
+}

@@ -1,13 +1,17 @@
 import SwiftUI
 import SwiftData
 
-/// Pricing tab: product templates with suggested price and hourly wage, plus business rates.
-/// Recipes / ingredients costing library lands in week 2.
+/// Pricing tab: product templates (suggested price and hourly wage), recipes and ingredients
+/// (the costing library), plus business rates.
 struct PricingScreen: View {
+    enum PricingSection: String, CaseIterable { case products = "Products", recipes = "Recipes", ingredients = "Ingredients" }
+
     @Query(sort: \ProductTemplate.name) private var templates: [ProductTemplate]
     @Query private var bakeries: [Bakery]
     @Environment(\.modelContext) private var context
+    @Environment(\.isReadOnly) private var isReadOnly
     @State private var showRates = false
+    @State private var section: PricingSection = .products
 
     var body: some View {
         NavigationStack {
@@ -18,13 +22,22 @@ struct PricingScreen: View {
                             .buttonStyle(CompactAccentButtonStyle())
                     }
                     VStack(spacing: 10) {
-                        SectionTitle(text: "Products")
-                        ForEach(templates) { t in
-                            NavigationLink(value: t) { ProductRow(template: t, bakery: bakeries.first) }
-                                .buttonStyle(.plain)
+                        PillSegmented(options: PricingSection.allCases, selection: $section) { $0.rawValue }
+                            .padding(.bottom, 4)
+                        switch section {
+                        case .products:
+                            ForEach(templates) { t in
+                                NavigationLink(value: t) { ProductPriceRow(template: t, bakery: bakeries.first) }
+                                    .buttonStyle(.plain)
+                            }
+                            Button("+ Add product", action: addProduct)
+                                .buttonStyle(SecondaryButtonStyle())
+                                .disabled(isReadOnly)
+                        case .recipes:
+                            RecipesList()
+                        case .ingredients:
+                            IngredientsList()
                         }
-                        Button("+ Add product", action: addProduct)
-                            .buttonStyle(SecondaryButtonStyle())
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
@@ -54,7 +67,7 @@ struct PricingScreen: View {
     }
 }
 
-private struct ProductRow: View {
+private struct ProductPriceRow: View {
     let template: ProductTemplate
     let bakery: Bakery?
 
@@ -198,16 +211,27 @@ struct RatesSheet: View {
 
 struct ProductEditor: View {
     @Bindable var template: ProductTemplate
+    @Query(sort: \Recipe.name) private var recipes: [Recipe]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Product") {
+                Section {
                     TextField("Name", text: $template.name)
-                    DecimalField(title: "Ingredients per batch ($)", value: $template.manualIngredientCost)
+                    Picker("Recipe", selection: $template.recipe) {
+                        Text("None (type a cost)").tag(Recipe?.none)
+                        ForEach(recipes) { r in
+                            Text("\(r.name) · \(Money.format(r.batchCost, cents: true))").tag(Recipe?.some(r))
+                        }
+                    }
+                    if template.recipe == nil {
+                        DecimalField(title: "Ingredients per batch ($)", value: $template.manualIngredientCost)
+                    }
                     DecimalField(title: "Packaging ($)", value: $template.packagingCost)
+                } header: { Text("Product") } footer: {
+                    Text(template.recipe == nil ? "Link a recipe to cost ingredients from your library." : "Ingredient cost comes from the recipe, times the batches for each size.")
                 }
                 Section {
                     ForEach($template.sizeOptions) { $size in

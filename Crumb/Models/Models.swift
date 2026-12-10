@@ -169,6 +169,7 @@ final class Recipe {
     var name: String
     var yieldNote: String
     @Relationship(deleteRule: .cascade, inverse: \RecipeItem.recipe) var items: [RecipeItem] = []
+    @Relationship(deleteRule: .nullify, inverse: \ProductTemplate.recipe) var products: [ProductTemplate] = []
     var updatedAt: Date
     var needsSync: Bool
 
@@ -201,9 +202,14 @@ final class RecipeItem {
         self.unit = unit
     }
 
+    /// False when the recipe unit can't be converted to how the ingredient is bought (e.g. cups vs grams).
+    var isConvertible: Bool {
+        guard let ingredient else { return false }
+        return Units.convert(qty, from: unit, to: ingredient.purchaseUnit) != nil
+    }
+
     var cost: Decimal {
-        guard let ingredient else { return 0 }
-        let qtyInPurchaseUnit = Units.convert(qty, from: unit, to: ingredient.purchaseUnit) ?? qty
+        guard let ingredient, let qtyInPurchaseUnit = Units.convert(qty, from: unit, to: ingredient.purchaseUnit) else { return 0 }
         return qtyInPurchaseUnit * ingredient.costPerUnit
     }
 }

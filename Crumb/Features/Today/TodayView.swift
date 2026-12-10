@@ -33,6 +33,20 @@ struct TodayView: View {
 
     private var planner: CapacityPlanner { CapacityPlanner(orders: orders, rules: rules, blackouts: blackouts) }
 
+    /// Top 3 products this month by number of orders (confirmed or later).
+    private var topProducts: [TopProductsCard.Row] {
+        let inMonth = orders.filter {
+            calendar.isDate($0.pickupAt, equalTo: .now, toGranularity: .month) &&
+            [.confirmed, .inProgress, .ready, .completed].contains($0.status)
+        }
+        let groups = Dictionary(grouping: inMonth) { o in o.items.first?.product?.name ?? (o.title.isEmpty ? "Other" : o.title) }
+        return groups
+            .map { TopProductsCard.Row(name: $0.key, count: $0.value.count, revenue: $0.value.reduce(0) { $0 + $1.total }) }
+            .sorted { ($0.count, $0.revenue) > ($1.count, $1.revenue) }
+            .prefix(3)
+            .map { $0 }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -49,6 +63,10 @@ struct TodayView: View {
                         HStack(spacing: 12) {
                             StatCard(label: "Owed to you", value: Money.format(owed.amount), detail: "\(owed.count) \(owed.count == 1 ? "balance" : "balances")")
                             StatCard(label: "\(Date.now.formatted(.dateTime.month(.wide))) so far", value: Money.format(monthStats.revenue), detail: "\(monthStats.count) orders", mint: true)
+                        }
+
+                        if !topProducts.isEmpty {
+                            TopProductsCard(rows: topProducts)
                         }
 
                         VStack(spacing: 10) {
@@ -172,5 +190,30 @@ private struct EmptyPickups: View {
         }
         .frame(maxWidth: .infinity)
         .crumbCard(padding: 20)
+    }
+}
+
+struct TopProductsCard: View {
+    struct Row: Hashable { let name: String; let count: Int; let revenue: Decimal }
+    let rows: [Row]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Top this month").font(.nunito(14, .extraBold))
+            ForEach(Array(rows.enumerated()), id: \.element) { index, row in
+                HStack(spacing: 10) {
+                    Text("\(index + 1)")
+                        .font(.nunito(13, .black))
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(index == 0 ? Sprinkles.softPink : Sprinkles.track))
+                    Text(row.name).font(.crumbBodyBold).lineLimit(1)
+                    Spacer()
+                    Text("\(row.count) · \(Money.format(row.revenue))").font(.crumbLabel).foregroundStyle(Sprinkles.muted)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .foregroundStyle(Sprinkles.ink)
+        .crumbCard()
     }
 }

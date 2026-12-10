@@ -138,6 +138,29 @@ final class SyncService {
             customers.forEach { $0.needsSync = false }
         }
 
+        let ingredients = try context.fetch(FetchDescriptor<Ingredient>(predicate: #Predicate { $0.needsSync == true }))
+        if !ingredients.isEmpty {
+            try await client.from("ingredients").upsert(ingredients.map { IngredientRecord($0, bakery: b) }).execute()
+            ingredients.forEach { $0.needsSync = false }
+        }
+
+        let recipes = try context.fetch(FetchDescriptor<Recipe>(predicate: #Predicate { $0.needsSync == true }))
+        for recipe in recipes {
+            try await client.from("recipes").upsert(RecipeRecord(recipe, bakery: b)).execute()
+            let items = recipe.items.compactMap { item -> RecipeItemRecord? in
+                guard let ing = item.ingredient else { return nil }
+                return RecipeItemRecord(id: item.id, bakery_id: b, recipe_id: recipe.id, ingredient_id: ing.id, qty: item.qty, unit: item.unit)
+            }
+            // Ingredients referenced by the recipe must exist first.
+            let unsynced = recipe.items.compactMap(\.ingredient).filter(\.needsSync)
+            if !unsynced.isEmpty {
+                try await client.from("ingredients").upsert(unsynced.map { IngredientRecord($0, bakery: b) }).execute()
+                unsynced.forEach { $0.needsSync = false }
+            }
+            if !items.isEmpty { try await client.from("recipe_items").upsert(items).execute() }
+            recipe.needsSync = false
+        }
+
         let products = try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.needsSync == true }))
         if !products.isEmpty {
             try await client.from("products").upsert(products.map { ProductRecord($0, bakery: b) }).execute()
@@ -209,16 +232,65 @@ final class SyncService {
             }
         }
 
+        let ingredients: [IngredientRecord] = try await client.from("ingredients").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        for row in ingredients {
+            let id = row.id
+            if let local = try context.fetch(FetchDescriptor<Ingredient>(predicate: #Predicate { $0.id == id })).first {
+                if row.updated_at > local.updatedAt && !local.needsSync { row.apply(to: local) }
+            } else {
+                let i = Ingredient(id: row.id, name: row.name, purchaseUnit: row.purchase_unit, purchaseQty: row.purchase_qty, purchaseCost: row.purchase_cost)
+                row.apply(to: i)
+                context.insert(i)
+            }
+        }
+
+        let recipes: [RecipeRecord] = try await client.from("recipes").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        for row in recipes {
+            let id = row.id
+            let recipe: Recipe
+            if let local = try context.fetch(FetchDescriptor<Recipe>(predicate: #Predicate { $0.id == id })).first {
+                guard row.updated_at > local.updatedAt && !local.needsSync else { continue }
+                recipe = local
+            } else {
+                recipe = Recipe(id: row.id, name: row.name)
+                context.insert(recipe)
+            }
+            row.apply(to: recipe)
+            // Replace the item list with the server's.
+            let items: [RecipeItemRecord] = try await client.from("recipe_items").select().eq("recipe_id", value: id.uuidString).execute().value
+            let serverIDs = Set(items.map(\.id))
+            for local in recipe.items where !serverIDs.contains(local.id) {
+                recipe.items.removeAll { $0.id == local.id }
+                context.delete(local)
+            }
+            for i in items {
+                let ingID = i.ingredient_id
+                guard let ing = try context.fetch(FetchDescriptor<Ingredient>(predicate: #Predicate { $0.id == ingID })).first else { continue }
+                if let existing = recipe.items.first(where: { $0.id == i.id }) {
+                    existing.ingredient = ing; existing.qty = i.qty; existing.unit = i.unit
+                } else {
+                    recipe.items.append(RecipeItem(id: i.id, ingredient: ing, qty: i.qty, unit: i.unit))
+                }
+            }
+            recipe.needsSync = false
+        }
+
         let products: [ProductRecord] = try await client.from("products").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
         for row in products {
             let id = row.id
-            let local = try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.id == id })).first
-            if let local {
-                if row.updated_at > local.updatedAt && !local.needsSync { row.apply(to: local) }
+            let product: ProductTemplate
+            if let local = try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.id == id })).first {
+                guard row.updated_at > local.updatedAt && !local.needsSync else { continue }
+                product = local
             } else {
-                let p = ProductTemplate(id: row.id, name: row.name)
-                row.apply(to: p)
-                context.insert(p)
+                product = ProductTemplate(id: row.id, name: row.name)
+                context.insert(product)
+            }
+            row.apply(to: product)
+            if let rid = row.recipe_id {
+                product.recipe = try context.fetch(FetchDescriptor<Recipe>(predicate: #Predicate { $0.id == rid })).first
+            } else {
+                product.recipe = nil
             }
         }
 
