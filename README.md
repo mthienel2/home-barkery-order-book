@@ -49,11 +49,11 @@ wage  = (price − ingredients − packaging − overhead) ÷ labor hours
 
 8″ two-layer, Detailed: 14 + 4 + 3 + 3.5 × 25 = $108.50 → × 1.2 = $130.20 → **$130**, about **$31/h**.
 
-## Phase 1 plan (Pro app)
+## Phase 1 plan (Crumblebake; Phase 2 adds Crumblebake Storefront)
 
 - [x] Foundation: project, design system, models, pricing engine + shared tests, capacity planner, the eight Sprinkles screens, orders (new/edit/duplicate/cancel), deposits and payments, PDF quote/invoice, CSV export, local reminders, Supabase schema with RLS, sync
 - [x] Recipes & ingredient library, calendar week/day views, top products on Today
 - [x] Pick customers from Contacts, birthday nudges, photo sync across devices
 - [x] Onboarding (3 questions + starter templates), StoreKit 2 paywall with 7-day trial, read-only mode when a subscription lapses
 - [x] Sign in with Apple (moves the anonymous bakery to the Apple ID), in-app account deletion (Edge Functions `claim-bakery`, `delete-account`)
-- [ ] Before TestFlight: App Store Connect products `crumblebake_pro_monthly` / `crumblebake_pro_annual` with a 1-week free trial, privacy policy URL, app icon, Sentry + PostHog keys, optional RevenueCat in observer mode for webhooks
+- [ ] Before TestFlight: App Store Connect products `crumblebake_monthly` / `crumblebake_annual` with a 1-week free trial, privacy policy URL, app icon, Sentry + PostHog keys, optional RevenueCat in observer mode for webhooks

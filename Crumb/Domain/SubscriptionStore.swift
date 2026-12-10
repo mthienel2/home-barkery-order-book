@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import StoreKit
 
-/// Subscriptions via StoreKit 2 (spec: Pro tier, $9.99/mo or $79.99/yr, 7-day free trial).
+/// Subscriptions via StoreKit 2 ($9.99/mo or $79.99/yr, 7-day free trial).
+/// Phase 2 adds the "Crumblebake Storefront" tier (crumblebake_storefront_monthly / _annual) in the same group.
 ///
 /// In the simulator, purchases run against `Crumb/Crumb.storekit` (set on the Run scheme), so the
 /// whole paywall can be tested with no App Store Connect or RevenueCat setup. Before TestFlight:
@@ -11,8 +12,8 @@ import StoreKit
 @MainActor
 @Observable
 final class SubscriptionStore {
-    static let monthlyID = "crumblebake_pro_monthly"
-    static let annualID = "crumblebake_pro_annual"
+    static let monthlyID = "crumblebake_monthly"
+    static let annualID = "crumblebake_annual"
     static let productIDs: Set<String> = [monthlyID, annualID]
 
     enum Status: Equatable {
@@ -187,11 +188,12 @@ final class SubscriptionStore {
 
     var renewalText: String {
         switch status {
-        case .active(_, let expires, let willRenew, let inTrial):
-            guard let expires else { return "Pro" }
+        case .active(let productID, let expires, let willRenew, let inTrial):
+            let plan = productID == Self.monthlyID ? "Monthly plan" : productID == Self.annualID ? "Yearly plan" : "Subscribed"
+            guard let expires else { return plan }
             let date = expires.formatted(.dateTime.month(.abbreviated).day())
-            if inTrial { return "Pro · trial ends \(date)" }
-            return willRenew ? "Pro · renews \(date)" : "Pro · ends \(date)"
+            if inTrial { return "Free trial · ends \(date)" }
+            return willRenew ? "\(plan) · renews \(date)" : "\(plan) · ends \(date)"
         case .lapsed: return "Subscription ended · read-only"
         case .none, .unknown: return "Not subscribed"
         }
