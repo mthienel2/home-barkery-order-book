@@ -4,7 +4,7 @@ import Foundation
 // so the default PostgREST encoder/decoder can be used as-is.
 // swiftlint:disable identifier_name
 
-struct BakeryRow: Codable {
+struct BakeryRecord: Codable {
     var id: UUID
     var name: String
     var slug: String?
@@ -35,7 +35,7 @@ struct BakeryRow: Codable {
     }
 }
 
-struct CustomerRow: Codable {
+struct CustomerRecord: Codable {
     var id: UUID
     var bakery_id: UUID
     var name: String
@@ -68,7 +68,7 @@ struct CustomerRow: Codable {
     }
 }
 
-struct ProductRow: Codable {
+struct ProductRecord: Codable {
     var id: UUID
     var bakery_id: UUID
     var name: String
@@ -99,7 +99,7 @@ struct ProductRow: Codable {
     }
 }
 
-struct CapacityRuleRow: Codable {
+struct CapacityRuleRecord: Codable {
     var id: UUID
     var bakery_id: UUID
     var scope: String
@@ -127,21 +127,21 @@ struct CapacityRuleRow: Codable {
     }
 }
 
-struct BlackoutRow: Codable {
+struct BlackoutRecord: Codable {
     var id: UUID
     var bakery_id: UUID
     var date: String
     var reason: String
     var updated_at: Date
 
-    static var dayFormatter: DateFormatter { CustomerRow.dayFormatter }
+    static var dayFormatter: DateFormatter { CustomerRecord.dayFormatter }
 
     @MainActor init(_ d: BlackoutDate, bakery: UUID) {
         id = d.id; bakery_id = bakery; date = Self.dayFormatter.string(from: d.date); reason = d.reason; updated_at = d.updatedAt
     }
 }
 
-struct OrderRow: Codable {
+struct OrderRecord: Codable {
     var id: UUID
     var bakery_id: UUID
     var customer_id: UUID?
@@ -212,7 +212,7 @@ struct OrderRow: Codable {
     }
 }
 
-struct OrderItemRow: Codable {
+struct OrderItemRecord: Codable {
     var id: UUID
     var bakery_id: UUID
     var order_id: UUID
@@ -228,7 +228,7 @@ struct OrderItemRow: Codable {
     }
 }
 
-struct PaymentRow: Codable {
+struct PaymentRecord: Codable {
     var id: UUID
     var bakery_id: UUID
     var order_id: UUID
@@ -243,7 +243,7 @@ struct PaymentRow: Codable {
     }
 }
 
-struct OrderPhotoRow: Codable {
+struct OrderPhotoRecord: Codable {
     var id: UUID
     var bakery_id: UUID
     var order_id: UUID

@@ -101,7 +101,7 @@ final class SyncService {
         guard let local = try context.fetch(FetchDescriptor<Bakery>()).first else {
             throw SyncError.noLocalBakery
         }
-        let remote: [BakeryRow] = try await client.from("bakeries").select().eq("owner_user_id", value: userID.uuidString).execute().value
+        let remote: [BakeryRecord] = try await client.from("bakeries").select().eq("owner_user_id", value: userID.uuidString).execute().value
         if let server = remote.first, server.id != local.id {
             // Reinstall with a surviving Keychain session: the server copy wins over fresh local defaults.
             try adoptServerBakery(server, replacing: local, context: context)
@@ -112,7 +112,7 @@ final class SyncService {
         return local
     }
 
-    private func adoptServerBakery(_ server: BakeryRow, replacing local: Bakery, context: ModelContext) throws {
+    private func adoptServerBakery(_ server: BakeryRecord, replacing local: Bakery, context: ModelContext) throws {
         let localOrders = try context.fetchCount(FetchDescriptor<Order>())
         if localOrders == 0 {
             try context.delete(model: ProductTemplate.self)
@@ -128,31 +128,31 @@ final class SyncService {
     private func push(_ client: SupabaseClient, bakery: Bakery, context: ModelContext) async throws {
         let b = bakery.id
         if bakery.needsSync {
-            try await client.from("bakeries").upsert(BakeryRow(bakery)).execute()
+            try await client.from("bakeries").upsert(BakeryRecord(bakery)).execute()
             bakery.needsSync = false
         }
 
         let customers = try context.fetch(FetchDescriptor<Customer>(predicate: #Predicate { $0.needsSync == true }))
         if !customers.isEmpty {
-            try await client.from("customers").upsert(customers.map { CustomerRow($0, bakery: b) }).execute()
+            try await client.from("customers").upsert(customers.map { CustomerRecord($0, bakery: b) }).execute()
             customers.forEach { $0.needsSync = false }
         }
 
         let products = try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.needsSync == true }))
         if !products.isEmpty {
-            try await client.from("products").upsert(products.map { ProductRow($0, bakery: b) }).execute()
+            try await client.from("products").upsert(products.map { ProductRecord($0, bakery: b) }).execute()
             products.forEach { $0.needsSync = false }
         }
 
         let rules = try context.fetch(FetchDescriptor<CapacityRule>(predicate: #Predicate { $0.needsSync == true }))
         if !rules.isEmpty {
-            try await client.from("capacity_rules").upsert(rules.map { CapacityRuleRow($0, bakery: b) }).execute()
+            try await client.from("capacity_rules").upsert(rules.map { CapacityRuleRecord($0, bakery: b) }).execute()
             rules.forEach { $0.needsSync = false }
         }
 
         let blackouts = try context.fetch(FetchDescriptor<BlackoutDate>(predicate: #Predicate { $0.needsSync == true }))
         if !blackouts.isEmpty {
-            try await client.from("blackout_dates").upsert(blackouts.map { BlackoutRow($0, bakery: b) }, onConflict: "id").execute()
+            try await client.from("blackout_dates").upsert(blackouts.map { BlackoutRecord($0, bakery: b) }, onConflict: "id").execute()
             blackouts.forEach { $0.needsSync = false }
         }
 
@@ -160,21 +160,21 @@ final class SyncService {
         for order in orders {
             // Customers referenced by the order must exist first.
             if let c = order.customer, c.needsSync {
-                try await client.from("customers").upsert(CustomerRow(c, bakery: b)).execute()
+                try await client.from("customers").upsert(CustomerRecord(c, bakery: b)).execute()
                 c.needsSync = false
             }
-            try await client.from("orders").upsert(OrderRow(order, bakery: b)).execute()
+            try await client.from("orders").upsert(OrderRecord(order, bakery: b)).execute()
             if !order.items.isEmpty {
-                try await client.from("order_items").upsert(order.items.map { OrderItemRow($0, order: order.id, bakery: b) }).execute()
+                try await client.from("order_items").upsert(order.items.map { OrderItemRecord($0, order: order.id, bakery: b) }).execute()
             }
             if !order.payments.isEmpty {
-                try await client.from("payments").upsert(order.payments.map { PaymentRow($0, order: order.id, bakery: b) }).execute()
+                try await client.from("payments").upsert(order.payments.map { PaymentRecord($0, order: order.id, bakery: b) }).execute()
             }
             for photo in order.photos where photo.storagePath == nil {
                 guard let data = photo.imageData else { continue }
                 let path = "\(b.uuidString.lowercased())/\(order.id.uuidString.lowercased())/\(photo.id.uuidString.lowercased()).jpg"
                 try await client.storage.from("order-photos").upload(path, data: data, options: FileOptions(contentType: "image/jpeg", upsert: true))
-                try await client.from("order_photos").upsert(OrderPhotoRow(id: photo.id, bakery_id: b, order_id: order.id, storage_path: path, kind: photo.kindRaw)).execute()
+                try await client.from("order_photos").upsert(OrderPhotoRecord(id: photo.id, bakery_id: b, order_id: order.id, storage_path: path, kind: photo.kindRaw)).execute()
                 photo.storagePath = path
             }
             order.needsSync = false
@@ -196,7 +196,7 @@ final class SyncService {
         let started = Date.now
         let b = bakery.id.uuidString
 
-        let customers: [CustomerRow] = try await client.from("customers").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        let customers: [CustomerRecord] = try await client.from("customers").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
         for row in customers {
             let id = row.id
             let local = try context.fetch(FetchDescriptor<Customer>(predicate: #Predicate { $0.id == id })).first
@@ -209,7 +209,7 @@ final class SyncService {
             }
         }
 
-        let products: [ProductRow] = try await client.from("products").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        let products: [ProductRecord] = try await client.from("products").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
         for row in products {
             let id = row.id
             let local = try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.id == id })).first
@@ -222,7 +222,7 @@ final class SyncService {
             }
         }
 
-        let rules: [CapacityRuleRow] = try await client.from("capacity_rules").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        let rules: [CapacityRuleRecord] = try await client.from("capacity_rules").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
         for row in rules {
             let id = row.id
             let local = try context.fetch(FetchDescriptor<CapacityRule>(predicate: #Predicate { $0.id == id })).first
@@ -235,18 +235,18 @@ final class SyncService {
             }
         }
 
-        let blackouts: [BlackoutRow] = try await client.from("blackout_dates").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        let blackouts: [BlackoutRecord] = try await client.from("blackout_dates").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
         for row in blackouts {
             let id = row.id
             if try context.fetch(FetchDescriptor<BlackoutDate>(predicate: #Predicate { $0.id == id })).first == nil,
-               let date = BlackoutRow.dayFormatter.date(from: row.date) {
+               let date = BlackoutRecord.dayFormatter.date(from: row.date) {
                 let d = BlackoutDate(id: row.id, date: date, reason: row.reason)
                 d.needsSync = false
                 context.insert(d)
             }
         }
 
-        let orders: [OrderRow] = try await client.from("orders").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
+        let orders: [OrderRecord] = try await client.from("orders").select().eq("bakery_id", value: b).gt("updated_at", value: sinceISO).execute().value
         for row in orders {
             let id = row.id
             let order: Order
@@ -262,7 +262,7 @@ final class SyncService {
                 order.customer = try context.fetch(FetchDescriptor<Customer>(predicate: #Predicate { $0.id == cid })).first
             }
             let oid = order.id.uuidString
-            let payments: [PaymentRow] = try await client.from("payments").select().eq("order_id", value: oid).execute().value
+            let payments: [PaymentRecord] = try await client.from("payments").select().eq("order_id", value: oid).execute().value
             let known = Set(order.payments.map(\.id))
             for p in payments where !known.contains(p.id) {
                 let entry = PaymentEntry(id: p.id, kind: PaymentKind(rawValue: p.kind) ?? .deposit, amount: p.amount,
@@ -270,7 +270,7 @@ final class SyncService {
                 entry.needsSync = false
                 order.payments.append(entry)
             }
-            let items: [OrderItemRow] = try await client.from("order_items").select().eq("order_id", value: oid).execute().value
+            let items: [OrderItemRecord] = try await client.from("order_items").select().eq("order_id", value: oid).execute().value
             for i in items where !order.items.contains(where: { $0.id == i.id }) {
                 let pid = i.product_id
                 let product = try pid.flatMap { p in try context.fetch(FetchDescriptor<ProductTemplate>(predicate: #Predicate { $0.id == p })).first }
