@@ -13,9 +13,83 @@ enum Seed {
         context.insert(Bakery(name: ""))
         context.insert(CapacityRule(scope: .day, limitOrders: 3))
         context.insert(CapacityRule(scope: .week, limitOrders: 10))
-
-        for template in starterTemplates() { context.insert(template) }
         try? context.save()
+    }
+
+    /// What the baker said they bake during onboarding.
+    enum BakeType: String, CaseIterable, Identifiable {
+        case cakes = "Custom cakes"
+        case cookies = "Decorated cookies"
+        case cupcakes = "Cupcakes & dessert boxes"
+        case bread = "Sourdough & bread"
+        var id: String { rawValue }
+    }
+
+    /// Up to three starter templates for the baker's mix, with typical costs they can edit.
+    static func starterTemplates(for types: [BakeType]) -> [ProductTemplate] {
+        let all = starterTemplates()
+        let cakes = all.filter { $0.category == "cake" }
+        let cookies = all.filter { $0.category == "cookies" }
+        var picks: [ProductTemplate] = []
+        let ordered = types.isEmpty ? [.cakes] : BakeType.allCases.filter(types.contains)
+        for type in ordered {
+            switch type {
+            case .cakes: picks += cakes
+            case .cookies: picks += cookies
+            case .cupcakes: picks += [cupcakes(), dessertBox()]
+            case .bread: picks += [sourdough()]
+            }
+        }
+        // Mixed bakers get one of each kind first, then fill up to three.
+        var result: [ProductTemplate] = []
+        for category in Set(picks.map(\.category)).sorted() where result.count < 3 {
+            if let first = picks.first(where: { $0.category == category }) { result.append(first) }
+        }
+        for p in picks where result.count < 3 && !result.contains(where: { $0 === p }) { result.append(p) }
+        return result
+    }
+
+    static func cupcakes() -> ProductTemplate {
+        ProductTemplate(
+            name: "Cupcakes", category: "cupcakes", baseLaborHours: Decimal(string: "1.5")!, packagingCost: 3,
+            sizeOptions: [
+                SizeOption(name: "Dozen cupcakes", servings: 12, batchMultiplier: 1, laborHours: Decimal(string: "1.5")!, capacityUnits: Decimal(string: "0.5")!),
+                SizeOption(name: "Two dozen cupcakes", servings: 24, batchMultiplier: 2, laborHours: Decimal(string: "2.5")!, capacityUnits: 1),
+            ],
+            flavorOptions: ["Vanilla", "Chocolate", "Lemon", "Red velvet"],
+            designLevels: [
+                DesignLevelOption(name: "Simple", example: "Swirl and sprinkles", extraHours: 0),
+                DesignLevelOption(name: "Detailed", example: "Piped flowers, toppers", extraHours: Decimal(string: "0.5")!),
+                DesignLevelOption(name: "Elaborate", example: "Fondant figures", extraHours: 2),
+            ],
+            manualIngredientCost: 9
+        )
+    }
+
+    static func dessertBox() -> ProductTemplate {
+        ProductTemplate(
+            name: "Dessert box", category: "boxes", baseLaborHours: 1, packagingCost: 4,
+            sizeOptions: [SizeOption(name: "Box of 6", servings: 6, batchMultiplier: 1, laborHours: 1, capacityUnits: Decimal(string: "0.5")!)],
+            flavorOptions: ["Assorted"],
+            designLevels: [
+                DesignLevelOption(name: "Simple", example: "Classic assortment", extraHours: 0),
+                DesignLevelOption(name: "Detailed", example: "Themed toppers", extraHours: Decimal(string: "0.5")!),
+            ],
+            manualIngredientCost: 8
+        )
+    }
+
+    static func sourdough() -> ProductTemplate {
+        ProductTemplate(
+            name: "Sourdough loaf", category: "bread", baseLaborHours: Decimal(string: "0.5")!, packagingCost: 1,
+            sizeOptions: [
+                SizeOption(name: "1 loaf", servings: 1, batchMultiplier: 1, laborHours: Decimal(string: "0.5")!, capacityUnits: Decimal(string: "0.25")!),
+                SizeOption(name: "2 loaves", servings: 2, batchMultiplier: 2, laborHours: Decimal(string: "0.75")!, capacityUnits: Decimal(string: "0.5")!),
+            ],
+            flavorOptions: ["Classic", "Jalapeño cheddar", "Cinnamon raisin"],
+            designLevels: [DesignLevelOption(name: "Standard", example: "Scored and baked", extraHours: 0)],
+            manualIngredientCost: Decimal(string: "2.50")!
+        )
     }
 
     static func starterTemplates() -> [ProductTemplate] {

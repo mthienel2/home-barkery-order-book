@@ -28,12 +28,16 @@ targets:
     platform: iOS
     sources:
       - path: Crumb
+        excludes:
+          - "*.storekit"
+          - "*.entitlements"
     dependencies:
       - package: Supabase
         product: Supabase
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mthienel.crumb
+        CODE_SIGN_ENTITLEMENTS: Crumb/Crumb.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_PREVIEWS: YES
@@ -84,6 +88,9 @@ schemes:
       targets:
         Crumb: all
         CrumbTests: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: Crumb/Crumb.storekit
     test:
       targets:
         - CrumbTests

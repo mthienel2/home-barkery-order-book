@@ -11,6 +11,9 @@ struct MoreScreen: View {
     @Query private var templates: [ProductTemplate]
     @Query private var orders: [Order]
     @Environment(SyncService.self) private var sync
+    @Environment(SubscriptionStore.self) private var subscriptions
+    @State private var showManage = false
+    @State private var showPaywall = false
 
     var body: some View {
         NavigationStack {
@@ -36,6 +39,17 @@ struct MoreScreen: View {
                             link("Backup & export", sync.statusText + " · export CSV") { BackupView() }
                         }
                         .crumbCard(padding: 0)
+                        VStack(spacing: 0) {
+                            Button {
+                                if subscriptions.isActive { showManage = true } else { showPaywall = true }
+                            } label: {
+                                rowLabel("Subscription", subscriptions.isActive ? "Change plan or cancel" : "Subscribe to keep editing")
+                            }
+                            .buttonStyle(.plain)
+                            CrumbDivider().padding(.horizontal, 16)
+                            link("Account", "Sign in, delete account") { AccountView() }
+                        }
+                        .crumbCard(padding: 0)
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
@@ -46,7 +60,25 @@ struct MoreScreen: View {
             }
             .crumbScreen()
             .toolbar(.hidden, for: .navigationBar)
+            .manageSubscriptionsSheet(isPresented: $showManage)
+            .onChange(of: showManage) { _, open in if !open { Task { await subscriptions.refreshStatus() } } }
+            .sheet(isPresented: $showPaywall) { PaywallView(canClose: true, onDone: {}) }
         }
+    }
+
+    private func rowLabel(_ title: String, _ subtitle: String) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.crumbBodyBold)
+                Text(subtitle).font(.crumbLabel).foregroundStyle(Sprinkles.muted)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Sprinkles.muted)
+        }
+        .foregroundStyle(Sprinkles.ink)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 64)
+        .contentShape(Rectangle())
     }
 
     private var depositSubtitle: String {
@@ -69,7 +101,7 @@ struct MoreScreen: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(bakeries.first.map { $0.name.isEmpty ? "Your bakery name" : $0.name } ?? "Your bakery")
                     .font(.nunito(18, .black))
-                Text("Pro · trial").font(.crumbLabel).foregroundStyle(Sprinkles.muted) // TODO(week 4): RevenueCat renewal date
+                Text(subscriptions.renewalText).font(.crumbLabel).foregroundStyle(Sprinkles.muted)
             }
             Spacer()
         }
@@ -182,6 +214,7 @@ struct CustomersView: View {
 }
 
 struct CustomerDetailView: View {
+    @Environment(\.isReadOnly) private var isReadOnly
     @Bindable var customer: Customer
     @Environment(\.modelContext) private var context
     @Query private var allCustomers: [Customer]
@@ -214,6 +247,7 @@ struct CustomerDetailView: View {
                 }
             }
         }
+        .disabled(isReadOnly)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .background(Sprinkles.background)
@@ -232,6 +266,7 @@ struct CustomerDetailView: View {
 // MARK: - Settings
 
 struct BusinessProfileView: View {
+    @Environment(\.isReadOnly) private var isReadOnly
     @Bindable var bakery: Bakery
     @State private var logoItem: PhotosPickerItem?
 
@@ -252,6 +287,7 @@ struct BusinessProfileView: View {
                 }
             } header: { Text("Payment handles") } footer: { Text("Printed on quotes and invoices.") }
         }
+        .disabled(isReadOnly)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .background(Sprinkles.background)
@@ -268,6 +304,7 @@ struct BusinessProfileView: View {
 }
 
 struct DepositSettingsView: View {
+    @Environment(\.isReadOnly) private var isReadOnly
     @Bindable var bakery: Bakery
 
     var body: some View {
@@ -282,6 +319,7 @@ struct DepositSettingsView: View {
                 Button("Allow notifications") { Task { await ReminderScheduler.requestAuthorization() } }
             }
         }
+        .disabled(isReadOnly)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .background(Sprinkles.background)
@@ -291,6 +329,7 @@ struct DepositSettingsView: View {
 }
 
 struct CapacitySettingsView: View {
+    @Environment(\.isReadOnly) private var isReadOnly
     @Query private var rules: [CapacityRule]
     @Environment(\.modelContext) private var context
 
@@ -309,6 +348,7 @@ struct CapacitySettingsView: View {
                 Text("Set units on each product size, e.g. a two-tier cake = 2, a dozen cookies = 0.5.")
             }
         }
+        .disabled(isReadOnly)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .background(Sprinkles.background)

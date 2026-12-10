@@ -20,6 +20,7 @@ struct PricingScreen: View {
                     ScreenHeader(title: "Pricing", subtitle: ratesSubtitle) {
                         Button("Rates") { showRates = true }
                             .buttonStyle(CompactAccentButtonStyle())
+                            .disabled(isReadOnly)
                     }
                     VStack(spacing: 10) {
                         PillSegmented(options: PricingSection.allCases, selection: $section) { $0.rawValue }
@@ -98,6 +99,7 @@ private struct ProductPriceRow: View {
 /// Mockup: project/AppPricing.dc.html — design level, cost breakdown, suggested price and hourly wage.
 struct ProductPricingView: View {
     @Bindable var template: ProductTemplate
+    @Environment(\.isReadOnly) private var isReadOnly
     @Query private var bakeries: [Bakery]
     @Environment(\.modelContext) private var context
     @State private var sizeID: UUID?
@@ -132,6 +134,7 @@ struct ProductPricingView: View {
                 }
                 Button("Edit product") { showEditor = true }
                     .buttonStyle(SecondaryButtonStyle())
+                    .disabled(isReadOnly)
             }
             .padding(20)
             .frame(maxWidth: 640)
@@ -180,6 +183,7 @@ struct ProductPricingView: View {
 // MARK: - Editors
 
 struct RatesSheet: View {
+    @Environment(\.isReadOnly) private var isReadOnly
     @Bindable var bakery: Bakery
     @Environment(\.dismiss) private var dismiss
 
@@ -195,6 +199,7 @@ struct RatesSheet: View {
                     Text("Price = (ingredients + packaging + overhead + hours × rate) × (1 + margin), rounded to your step.")
                 }
             }
+            .disabled(isReadOnly)
             .font(.crumbBody)
             .scrollContentBackground(.hidden)
             .background(Sprinkles.background)
@@ -210,6 +215,7 @@ struct RatesSheet: View {
 }
 
 struct ProductEditor: View {
+    @Environment(\.isReadOnly) private var isReadOnly
     @Bindable var template: ProductTemplate
     @Query(sort: \Recipe.name) private var recipes: [Recipe]
     @Environment(\.dismiss) private var dismiss
@@ -265,6 +271,7 @@ struct ProductEditor: View {
                     ))
                 }
             }
+            .disabled(isReadOnly)
             .font(.crumbBody)
             .scrollContentBackground(.hidden)
             .background(Sprinkles.background)

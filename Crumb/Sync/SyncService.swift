@@ -57,6 +57,7 @@ final class SyncService {
         saveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleSync() }
         }
+        await refreshAccount()
         await syncNow()
     }
 
@@ -363,8 +364,103 @@ final class SyncService {
         lastPull = started
     }
 
+    // MARK: Account (Sign in with Apple, deletion)
+
+    /// Email of the linked Apple account; nil while the bakery is on an anonymous session.
+    private(set) var accountEmail: String?
+    private(set) var isSignedInWithApple = false
+
+    func refreshAccount() async {
+        guard let client, let user = try? await client.auth.session.user else { return }
+        isSignedInWithApple = !user.isAnonymous
+        accountEmail = user.email
+    }
+
+    enum LinkResult { case linked, existingAccount }
+
+    /// Signs in with Apple and moves this device's bakery onto that account.
+    /// If the Apple account already has a bakery (another device), returns `.existingAccount` and keeps
+    /// the anonymous session's tokens so the baker can choose: `useExistingAccount()` or `cancelLink()`.
+    func signInWithApple(idToken: String, nonce: String) async throws -> LinkResult {
+        guard let client else { throw SyncError.notConfigured }
+        let anon = try await client.auth.refreshSession()
+        anonymousSession = anon
+        _ = try await client.auth.signInWithIdToken(credentials: OpenIDConnectCredentials(provider: .apple, idToken: idToken, nonce: nonce))
+        let response: ClaimResponse = try await client.functions.invoke(
+            "claim-bakery",
+            options: FunctionInvokeOptions(body: ["anon_access_token": anon.accessToken])
+        )
+        if let error = response.error { throw SyncError.server(error) }
+        await refreshAccount()
+        if response.result == "existing" { return .existingAccount }
+        anonymousSession = nil
+        await syncNow()
+        return .linked
+    }
+
+    /// Replace this device's data with the Apple account's bakery.
+    func useExistingAccount() async {
+        anonymousSession = nil
+        guard let container else { return }
+        wipeLocalData(in: container.mainContext)
+        await syncNow()
+    }
+
+    /// Go back to the anonymous session and keep this device's data.
+    func cancelLink() async {
+        guard let client, let anon = anonymousSession else { return }
+        _ = try? await client.auth.setSession(accessToken: anon.accessToken, refreshToken: anon.refreshToken)
+        anonymousSession = nil
+        await refreshAccount()
+    }
+
+    @ObservationIgnored private var anonymousSession: Session?
+
+    /// Deletes the bakery, its photos and the account on the server, then clears this device.
+    func deleteAccount() async throws {
+        guard let client, let container else { throw SyncError.notConfigured }
+        let response: ClaimResponse = try await client.functions.invoke("delete-account")
+        if let error = response.error { throw SyncError.server(error) }
+        try? await client.auth.signOut()
+        wipeLocalData(in: container.mainContext)
+        isSignedInWithApple = false
+        accountEmail = nil
+    }
+
+    /// Clears every local row and starts again from a fresh bakery (first-run defaults).
+    func wipeLocalData(in context: ModelContext) {
+        // Children first, then parents.
+        try? context.delete(model: PaymentEntry.self)
+        try? context.delete(model: OrderPhoto.self)
+        try? context.delete(model: OrderItem.self)
+        try? context.delete(model: Order.self)
+        try? context.delete(model: Customer.self)
+        try? context.delete(model: RecipeItem.self)
+        try? context.delete(model: ProductTemplate.self)
+        try? context.delete(model: Recipe.self)
+        try? context.delete(model: Ingredient.self)
+        try? context.delete(model: CapacityRule.self)
+        try? context.delete(model: BlackoutDate.self)
+        try? context.delete(model: PendingDeletion.self)
+        try? context.delete(model: Bakery.self)
+        try? context.save()
+        Seed.ensureDefaults(in: context)
+        lastPull = nil
+    }
+
+    struct ClaimResponse: Decodable {
+        var result: String?
+        var error: String?
+    }
+
     enum SyncError: LocalizedError {
-        case noLocalBakery
-        var errorDescription: String? { "No local bakery yet." }
+        case noLocalBakery, notConfigured, server(String)
+        var errorDescription: String? {
+            switch self {
+            case .noLocalBakery: "No local bakery yet."
+            case .notConfigured: "Cloud backup isn’t set up in this build."
+            case .server(let message): message
+            }
+        }
     }
 }

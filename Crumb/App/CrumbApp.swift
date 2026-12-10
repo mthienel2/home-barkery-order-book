@@ -5,6 +5,7 @@ import SwiftData
 struct CrumbApp: App {
     let container: ModelContainer
     @State private var sync = SyncService()
+    @State private var subscriptions = SubscriptionStore()
 
     init() {
         do {
@@ -25,6 +26,8 @@ struct CrumbApp: App {
         WindowGroup {
             RootView()
                 .environment(sync)
+                .environment(subscriptions)
+                .task { await subscriptions.start() }
                 .task { await sync.start(container: container) }
         }
         .modelContainer(container)
@@ -32,22 +35,38 @@ struct CrumbApp: App {
 }
 
 struct RootView: View {
+    enum Cover: String, Identifiable { case onboarding, paywall; var id: String { rawValue } }
+
     @Environment(\.scenePhase) private var scenePhase
     @Environment(SyncService.self) private var sync
+    @Environment(SubscriptionStore.self) private var subscriptions
     @Query private var customers: [Customer]
     @State private var tab: AppTab = .today
     @State private var showNewOrder = false
-    @AppStorage("hasSeenPaywall") private var hasSeenPaywall = false
+    @State private var showRenew = false
+    /// Kept under its original key so earlier test installs count as onboarded.
+    @AppStorage("hasSeenPaywall") private var hasOnboarded = false
+
+    /// Onboarding first; after that, the hard paywall whenever there's no subscription at all.
+    private var cover: Binding<Cover?> {
+        Binding(
+            get: {
+                if !hasOnboarded { return .onboarding }
+                return subscriptions.needsPaywall ? .paywall : nil
+            },
+            set: { _ in }
+        )
+    }
 
     var body: some View {
         TabView(selection: $tab) {
-            TodayView(onNewOrder: { showNewOrder = true }, onOpenCalendar: { tab = .calendar })
+            TodayView(onNewOrder: newOrder, onOpenCalendar: { tab = .calendar })
                 .tag(AppTab.today)
                 .toolbar(.hidden, for: .tabBar)
-            CalendarScreen(onNewOrder: { showNewOrder = true })
+            CalendarScreen(onNewOrder: newOrder)
                 .tag(AppTab.calendar)
                 .toolbar(.hidden, for: .tabBar)
-            OrdersScreen(onNewOrder: { showNewOrder = true })
+            OrdersScreen(onNewOrder: newOrder)
                 .tag(AppTab.orders)
                 .toolbar(.hidden, for: .tabBar)
             PricingScreen()
@@ -57,22 +76,62 @@ struct RootView: View {
                 .tag(AppTab.more)
                 .toolbar(.hidden, for: .tabBar)
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if subscriptions.isReadOnly {
+                ReadOnlyBanner { showRenew = true }
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             CrumbTabBar(selection: $tab)
         }
+        .environment(\.isReadOnly, subscriptions.isReadOnly)
         .tint(Sprinkles.accent)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 sync.scheduleSync(after: 0)
                 BirthdayReminders.reschedule(customers: customers)
+                Task { await subscriptions.refreshStatus() }
             }
         }
         .sheet(isPresented: $showNewOrder) {
             NewOrderView()
         }
-        // TODO(week 4): onboarding questions + RevenueCat entitlement check before this.
-        .fullScreenCover(isPresented: Binding(get: { !hasSeenPaywall }, set: { if !$0 { hasSeenPaywall = true } })) {
-            PaywallView(onContinue: { hasSeenPaywall = true })
+        .sheet(isPresented: $showRenew) {
+            PaywallView(canClose: true, onDone: {})
         }
+        .fullScreenCover(item: cover) { which in
+            switch which {
+            case .onboarding:
+                OnboardingView(onFinish: { hasOnboarded = true })
+            case .paywall:
+                PaywallView(canClose: false, onDone: {})
+            }
+        }
+    }
+
+    private func newOrder() {
+        if subscriptions.isReadOnly { showRenew = true } else { showNewOrder = true }
+    }
+}
+
+/// Lapsed subscribers keep full read access and export (spec: nobody's orders are held hostage).
+struct ReadOnlyBanner: View {
+    var onRenew: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "lock.fill").font(.system(size: 13, weight: .bold))
+            Text("Your subscription ended. Your orders are read-only, and you can still export them.")
+                .font(.crumbLabel)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("Renew", action: onRenew)
+                .font(.crumbLabelBold)
+                .foregroundStyle(Sprinkles.link)
+                .frame(minHeight: Sprinkles.minTouch)
+        }
+        .foregroundStyle(Sprinkles.dueFG)
+        .padding(.horizontal, 16)
+        .background(Sprinkles.dueBG)
     }
 }

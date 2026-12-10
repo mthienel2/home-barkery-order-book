@@ -12,9 +12,14 @@ xcodegen generate        # creates Crumb.xcodeproj from project.yml
 open Crumb.xcodeproj
 ```
 
-1. In Xcode, pick your team under *Signing & Capabilities* (or set `DEVELOPMENT_TEAM` in `project.yml`).
-2. Run on an iPhone or iPad simulator. To start with orders like the mockups, edit the scheme and add the launch argument `-seedSampleData` (Debug only).
-3. **Supabase:** in the dashboard for project `aoxabllbrpnstrrnnmwk`, turn on *Authentication → Sign In / Providers → Allow anonymous sign-ins*. Without it the app still works offline; backup just shows "Offline".
+1. In Xcode, pick your team under *Signing & Capabilities* (or set `DEVELOPMENT_TEAM` in `project.yml`). Sign in with Apple needs a paid Apple Developer team.
+2. Run on an iPhone or iPad simulator. Debug launch arguments (Edit Scheme › Run › Arguments):
+   - `-seedSampleData` starts with orders like the mockups
+   - `-skipPaywall` treats you as subscribed
+3. Purchases in the simulator use `Crumb/Crumb.storekit` (already set on the Run scheme): the paywall, free trial, renewals and cancellation all work locally. Manage test purchases in Xcode › Debug › StoreKit › Manage Transactions.
+4. **Supabase** (project `aoxabllbrpnstrrnnmwk`):
+   - *Authentication › Sign In / Providers › Allow anonymous sign-ins*: on.
+   - *Authentication › Sign In / Providers › Apple*: enabled, with `com.mthienel.crumb` under Client IDs (no secret needed for the native button).
 
 `Config/Crumb.xcconfig` holds the Supabase URL and publishable key (safe to ship; row-level security protects the data). Put overrides for another project in `Config/Secrets.xcconfig` (gitignored).
 
@@ -44,10 +49,11 @@ wage  = (price − ingredients − packaging − overhead) ÷ labor hours
 
 8″ two-layer, Detailed: 14 + 4 + 3 + 3.5 × 25 = $108.50 → × 1.2 = $130.20 → **$130**, about **$31/h**.
 
-## Phase 1 plan (Pro app, ~5 weeks)
+## Phase 1 plan (Pro app)
 
-- [x] **Week 1 — foundation:** project, design system, models, pricing engine + shared tests, capacity planner, all eight Sprinkles screens on local data, new/edit/duplicate/cancel orders, deposits and payments, PDF quote/invoice, CSV export, local reminders, Supabase schema with RLS, sync skeleton
-- [ ] **Week 2:** recipes & ingredient library UI, calendar week/day views, pick customer from Contacts, birthday reminders, iPad polish
-- [ ] **Week 3:** sync hardening (photo download, conflict tests, retry/backoff), Sign in with Apple to link the anonymous account
-- [ ] **Week 4:** onboarding (3 questions + starter templates), RevenueCat paywall and entitlements, read-only mode for lapsed subscribers
-- [ ] **Week 5:** account deletion (Edge Function removes storage + auth user), Sentry + PostHog, accessibility pass, TestFlight with beta bakers
+- [x] Foundation: project, design system, models, pricing engine + shared tests, capacity planner, the eight Sprinkles screens, orders (new/edit/duplicate/cancel), deposits and payments, PDF quote/invoice, CSV export, local reminders, Supabase schema with RLS, sync
+- [x] Recipes & ingredient library, calendar week/day views, top products on Today
+- [x] Pick customers from Contacts, birthday nudges, photo sync across devices
+- [x] Onboarding (3 questions + starter templates), StoreKit 2 paywall with 7-day trial, read-only mode when a subscription lapses
+- [x] Sign in with Apple (moves the anonymous bakery to the Apple ID), in-app account deletion (Edge Functions `claim-bakery`, `delete-account`)
+- [ ] Before TestFlight: App Store Connect products `crumb_pro_monthly` / `crumb_pro_annual` with a 1-week free trial, privacy policy URL, app icon, Sentry + PostHog keys, optional RevenueCat in observer mode for webhooks

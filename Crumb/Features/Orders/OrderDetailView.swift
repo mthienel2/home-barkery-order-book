@@ -10,6 +10,7 @@ struct OrderDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query private var bakeries: [Bakery]
+    @Environment(\.isReadOnly) private var isReadOnly
 
     @State private var showEdit = false
     @State private var showDuplicate = false
@@ -25,6 +26,7 @@ struct OrderDetailView: View {
                     order.status = newStatus
                     save()
                 }
+                .disabled(isReadOnly)
                 detailsCard
                 photosSection
                 moneyCard
@@ -54,6 +56,7 @@ struct OrderDetailView: View {
                     Image(systemName: "ellipsis.circle").foregroundStyle(Sprinkles.accent)
                 }
                 .accessibilityLabel("Order actions")
+                .disabled(isReadOnly)
             }
         }
         .sheet(isPresented: $showEdit) { NewOrderView(editing: order) }
@@ -124,7 +127,7 @@ struct OrderDetailView: View {
                             Button("Remove photo", systemImage: "trash", role: .destructive) { removePhoto(photo) }
                         }
                 }
-                if order.photos.count < 6 {
+                if order.photos.count < 6 && !isReadOnly {
                     PhotosPicker(selection: $photoItems, maxSelectionCount: 6 - order.photos.count, matching: .images) {
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(Sprinkles.card)
@@ -173,7 +176,7 @@ struct OrderDetailView: View {
                 }
                 .buttonStyle(SecondaryButtonStyle())
             }
-            if order.status != .cancelled {
+            if order.status != .cancelled && !isReadOnly {
                 primaryAction
             }
         }
@@ -327,7 +330,7 @@ struct RecordPaymentSheet: View {
         }
         .onAppear {
             amountText = "\(kind == .deposit ? order.depositDue : order.balanceDue)"
-            method = order.paymentMethod ?? .venmo
+            method = order.paymentMethod ?? PaymentMethod.preferred.first ?? .venmo
         }
     }
 
