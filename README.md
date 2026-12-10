@@ -1,6 +1,6 @@
 # Crumblebake — home bakery order book
 
-iPhone and iPad order book and pricing tool for home bakers Internal code names (the `Crumb` target, folders and types) are left as they were.
+iPhone and iPad order book and pricing tool for home bakers. Internal code names (the `Crumb` target, folders and types) are left as they were.
 Swift + SwiftUI (iOS 17+), SwiftData for the offline cache, Supabase for backup and sync.
 Design: the **Sprinkles** direction (pastels, chunky rounded cards, Nunito).
 
