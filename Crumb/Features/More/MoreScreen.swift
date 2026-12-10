@@ -339,7 +339,7 @@ struct CapacitySettingsView: View {
                 limitRow("Orders per day", scope: .day)
                 limitRow("Orders per week", scope: .week)
             } footer: {
-                Text("Crumb warns you when a new order goes over a limit. It never blocks you.")
+                Text("Crumblebake warns you when a new order goes over a limit. It never blocks you.")
             }
             Section {
                 unitsRow("Cake units per day", scope: .day)
@@ -404,11 +404,11 @@ struct BackupView: View {
                 Button("Sync now") { Task { await sync.syncNow() } }
                     .disabled(!sync.isConfigured)
             } header: { Text("Cloud backup") } footer: {
-                Text("Your order book lives on this device and is backed up to Crumb’s cloud. Sign in with Apple to use it on more devices (coming soon).")
+                Text("Your order book lives on this device and is backed up to Crumblebake’s cloud. Sign in with Apple (More › Account) to use it on more devices.")
             }
             Section("Export") {
-                ShareLink("Export orders (CSV)", item: CSVFile(name: "crumb-orders.csv", text: CSVExporter.orders(orders)), preview: SharePreview("crumb-orders.csv"))
-                ShareLink("Export customers (CSV)", item: CSVFile(name: "crumb-customers.csv", text: CSVExporter.customers(customers)), preview: SharePreview("crumb-customers.csv"))
+                ShareLink("Export orders (CSV)", item: CSVFile(name: "crumblebake-orders.csv", text: CSVExporter.orders(orders)), preview: SharePreview("crumblebake-orders.csv"))
+                ShareLink("Export customers (CSV)", item: CSVFile(name: "crumblebake-customers.csv", text: CSVExporter.customers(customers)), preview: SharePreview("crumblebake-customers.csv"))
             }
         }
         .font(.crumbBody)

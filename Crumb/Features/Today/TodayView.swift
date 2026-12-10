@@ -181,7 +181,7 @@ private struct EmptyPickups: View {
             Text(hasAnyOrders ? "No pickups today. Enjoy the quiet oven." : "Log your next order")
                 .font(.crumbBodyBold)
             if !hasAnyOrders {
-                Text("Paste the details from a DM and Crumb will price it for you.")
+                Text("Paste the details from a DM and Crumblebake will price it for you.")
                     .font(.crumbLabel)
                     .foregroundStyle(Sprinkles.muted)
                     .multilineTextAlignment(.center)

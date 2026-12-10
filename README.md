@@ -1,6 +1,6 @@
-# Crumb — home bakery order book
+# Crumblebake — home bakery order book
 
-iPhone and iPad order book and pricing tool for home bakers (working name: Crumb).
+iPhone and iPad order book and pricing tool for home bakers Internal code names (the `Crumb` target, folders and types) are left as they were.
 Swift + SwiftUI (iOS 17+), SwiftData for the offline cache, Supabase for backup and sync.
 Design: the **Sprinkles** direction (pastels, chunky rounded cards, Nunito).
 
@@ -19,7 +19,7 @@ open Crumb.xcodeproj
 3. Purchases in the simulator use `Crumb/Crumb.storekit` (already set on the Run scheme): the paywall, free trial, renewals and cancellation all work locally. Manage test purchases in Xcode › Debug › StoreKit › Manage Transactions.
 4. **Supabase** (project `aoxabllbrpnstrrnnmwk`):
    - *Authentication › Sign In / Providers › Allow anonymous sign-ins*: on.
-   - *Authentication › Sign In / Providers › Apple*: enabled, with `com.mthienel.crumb` under Client IDs (no secret needed for the native button).
+   - *Authentication › Sign In / Providers › Apple*: enabled, with `com.mthienel.crumblebake` under Client IDs (no secret needed for the native button).
 
 `Config/Crumb.xcconfig` holds the Supabase URL and publishable key (safe to ship; row-level security protects the data). Put overrides for another project in `Config/Secrets.xcconfig` (gitignored).
 
@@ -56,4 +56,4 @@ wage  = (price − ingredients − packaging − overhead) ÷ labor hours
 - [x] Pick customers from Contacts, birthday nudges, photo sync across devices
 - [x] Onboarding (3 questions + starter templates), StoreKit 2 paywall with 7-day trial, read-only mode when a subscription lapses
 - [x] Sign in with Apple (moves the anonymous bakery to the Apple ID), in-app account deletion (Edge Functions `claim-bakery`, `delete-account`)
-- [ ] Before TestFlight: App Store Connect products `crumb_pro_monthly` / `crumb_pro_annual` with a 1-week free trial, privacy policy URL, app icon, Sentry + PostHog keys, optional RevenueCat in observer mode for webhooks
+- [ ] Before TestFlight: App Store Connect products `crumblebake_pro_monthly` / `crumblebake_pro_annual` with a 1-week free trial, privacy policy URL, app icon, Sentry + PostHog keys, optional RevenueCat in observer mode for webhooks

@@ -11,8 +11,8 @@ import StoreKit
 @MainActor
 @Observable
 final class SubscriptionStore {
-    static let monthlyID = "crumb_pro_monthly"
-    static let annualID = "crumb_pro_annual"
+    static let monthlyID = "crumblebake_pro_monthly"
+    static let annualID = "crumblebake_pro_annual"
     static let productIDs: Set<String> = [monthlyID, annualID]
 
     enum Status: Equatable {

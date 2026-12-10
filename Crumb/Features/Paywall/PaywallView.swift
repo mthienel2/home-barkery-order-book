@@ -19,7 +19,7 @@ struct PaywallView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Pill(text: "Crumb Pro", style: .pink)
+                    Pill(text: "Crumblebake Pro", style: .pink)
                     Spacer()
                     if canClose {
                         Button { close() } label: {

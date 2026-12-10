@@ -36,7 +36,7 @@ targets:
         product: Supabase
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mthienel.crumb
+        PRODUCT_BUNDLE_IDENTIFIER: com.mthienel.crumblebake
         CODE_SIGN_ENTITLEMENTS: Crumb/Crumb.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -44,7 +44,7 @@ targets:
     info:
       path: Crumb/Info.plist
       properties:
-        CFBundleDisplayName: Crumb
+        CFBundleDisplayName: Crumblebake
         UILaunchScreen:
           UIColorName: ""
         UIApplicationSceneManifest:
@@ -79,7 +79,7 @@ targets:
       - target: Crumb
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mthienel.crumb.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.mthienel.crumblebake.tests
         GENERATE_INFOPLIST_FILE: YES
 
 schemes:

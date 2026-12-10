@@ -96,7 +96,7 @@ struct OnboardingView: View {
 
     private var bakeStep: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Pill(text: "Welcome to Crumb", style: .pink).padding(.top, 24)
+            Pill(text: "Welcome to Crumblebake", style: .pink).padding(.top, 24)
             Text("What do you bake?").font(.nunito(32, .black, relativeTo: .largeTitle))
             Text("Pick all that apply. We’ll set up starter products with typical costs you can change.")
                 .font(.crumbBody).foregroundStyle(Sprinkles.muted)
