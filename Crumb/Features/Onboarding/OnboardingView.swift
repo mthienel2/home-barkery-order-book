@@ -97,6 +97,9 @@ struct OnboardingView: View {
                 Button("Let’s set it up") { focused = false; go(1) }.buttonStyle(PrimaryButtonStyle())
                 Text("Takes about a minute").font(.crumbLabel).foregroundStyle(Sprinkles.muted)
             case .price:
+                if model.currentPrice == nil {
+                    MissingHint("Enter what you charge now to see what you earn.")
+                }
                 Button("Show me what I earn") { focused = false; go(1) }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(model.currentPrice == nil)

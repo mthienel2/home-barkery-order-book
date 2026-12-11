@@ -68,7 +68,14 @@ struct IngredientEditor: View {
                         ForEach(Units.all, id: \.self) { Text($0).tag($0) }
                     }
                 } footer: {
-                    Text("Enter it the way you buy it, e.g. $4.50 for 5 lb of flour, or $4 for 12 each of eggs.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        if name.trimmingCharacters(in: .whitespaces).isEmpty {
+                            MissingHint("Add a name to save this ingredient.")
+                        } else if qty <= 0 {
+                            MissingHint("Enter an amount above 0 to save.")
+                        }
+                        Text("Enter it the way you buy it, e.g. $4.50 for 5 lb of flour, or $4 for 12 each of eggs.")
+                    }
                 }
                 if let ingredient, (ingredient.usedIn.isEmpty) {
                     Section { Button("Delete ingredient", role: .destructive) { confirmDelete = true } }
@@ -201,6 +208,10 @@ struct RecipeEditor: View {
                 TextField("Recipe name (e.g. Vanilla sponge)", text: $recipe.name)
                     .focused($nameFocused)
                 TextField("Makes (e.g. one 8″ layer)", text: $recipe.yieldNote)
+            } footer: {
+                if isNew && recipe.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                    MissingHint("Name your recipe to add it.")
+                }
             }
             Section {
                 ForEach(recipe.items.sorted { ($0.ingredient?.name ?? "") < ($1.ingredient?.name ?? "") }) { item in

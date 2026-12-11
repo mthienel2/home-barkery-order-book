@@ -292,7 +292,12 @@ struct ProductEditor: View {
                     }
                     DecimalField(title: "Packaging", prefix: "$", value: $template.packagingCost)
                 } header: { Text("Product") } footer: {
-                    Text(template.recipe == nil ? "Link a recipe to cost ingredients from your library." : "Ingredient cost comes from the recipe, times the batches for each size.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        if isNew && template.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                            MissingHint("Name your product to add it.")
+                        }
+                        Text(template.recipe == nil ? "Link a recipe to cost ingredients from your library." : "Ingredient cost comes from the recipe, times the batches for each size.")
+                    }
                 }
                 Section {
                     ForEach($template.sizeOptions) { $size in

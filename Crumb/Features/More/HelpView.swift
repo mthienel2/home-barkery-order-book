@@ -70,6 +70,13 @@ struct HelpView: View {
                     if sending { ProgressView() } else { Text("Send feedback").fontWeight(.black) }
                 }
                 .disabled(sending || trimmed.isEmpty || (wantsReply && !replyTo.contains("@")))
+                if !sending && !sent {
+                    if trimmed.isEmpty {
+                        MissingHint("Write a message to send it.")
+                    } else if wantsReply && !replyTo.contains("@") {
+                        MissingHint("Add your email so we can reply.")
+                    }
+                }
                 if let status {
                     Text(status).font(.crumbLabelBold).foregroundStyle(sent ? Sprinkles.paidFG : Sprinkles.dueFG)
                 }

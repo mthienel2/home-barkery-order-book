@@ -238,6 +238,26 @@ struct SectionTitle: View {
     }
 }
 
+/// Says what's still needed when a Save / Add / Send button is greyed out, so a disabled button
+/// never leaves anyone guessing. Show it only while the requirement is unmet.
+struct MissingHint: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: "info.circle.fill").foregroundStyle(Sprinkles.accent)
+        }
+        .font(.crumbLabelBold)
+        .foregroundStyle(Sprinkles.muted)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .transition(.opacity)
+        .accessibilityLabel("Still needed: \(text)")
+    }
+}
+
 struct FieldLabel: View {
     let text: String
     var body: some View {

@@ -94,6 +94,9 @@ struct NewOrderView: View {
                     notesSection
                     photoSection
                     priceCard
+                    if customer == nil {
+                        MissingHint("Pick or add a customer to save this order.")
+                    }
                     Button(editingOrder == nil ? "Save as quoted" : "Save changes", action: save)
                         .buttonStyle(PrimaryButtonStyle())
                         .disabled(customer == nil)
@@ -466,6 +469,9 @@ struct CustomerPicker: View {
                         dismiss()
                     }
                     .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if newName.trimmingCharacters(in: .whitespaces).isEmpty && !newPhone.isEmpty {
+                        MissingHint("Add a name to add this customer.")
+                    }
                 }
                 Section("Your customers") {
                     ForEach(filtered) { c in

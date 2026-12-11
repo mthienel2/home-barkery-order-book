@@ -370,6 +370,9 @@ struct RecordPaymentSheet: View {
                     }
                 }
                 Spacer()
+                if amount == nil {
+                    MissingHint("Enter an amount above $0 to save.")
+                }
                 Button(kind == .deposit ? "Save deposit" : "Save payment", action: record)
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(amount == nil)
