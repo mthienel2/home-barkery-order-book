@@ -43,6 +43,7 @@ struct AccountView: View {
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
+        .clearsTabBar()
         .background(Sprinkles.background)
         .navigationTitle("Account")
         .task { await sync.refreshAccount() }

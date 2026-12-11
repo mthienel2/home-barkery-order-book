@@ -65,24 +65,22 @@ struct RootView: View {
             TodayView(onNewOrder: newOrder, onOpenCalendar: { tab = .calendar })
                 .tag(AppTab.today)
                 .toolbar(.hidden, for: .tabBar)
-                .reservesCrumbTabBar()
             CalendarScreen(onNewOrder: newOrder)
                 .tag(AppTab.calendar)
                 .toolbar(.hidden, for: .tabBar)
-                .reservesCrumbTabBar()
             OrdersScreen(onNewOrder: newOrder)
                 .tag(AppTab.orders)
                 .toolbar(.hidden, for: .tabBar)
-                .reservesCrumbTabBar()
             PricingScreen()
                 .tag(AppTab.pricing)
                 .toolbar(.hidden, for: .tabBar)
-                .reservesCrumbTabBar()
             MoreScreen()
                 .tag(AppTab.more)
                 .toolbar(.hidden, for: .tabBar)
-                .reservesCrumbTabBar()
         }
+        // Every scroll view in the tabs (pushed screens included) adds this much bottom room,
+        // via crumbScreen() / clearsTabBar(), so its last row can scroll above the tab bar.
+        .environment(\.tabBarClearance, CrumbTabBar.height)
         .safeAreaInset(edge: .top, spacing: 0) {
             if subscriptions.isReadOnly {
                 ReadOnlyBanner { showRenew = true }

@@ -31,7 +31,10 @@ struct OrdersScreen: View {
                 .frame(maxWidth: .infinity)
                 .id(selected?.id)
             }
-            .crumbScreen()
+            // Not crumbScreen(): the list and the detail each clear the tab bar themselves.
+            .font(.crumbBody)
+            .foregroundStyle(Sprinkles.ink)
+            .background(Sprinkles.background.ignoresSafeArea())
         } else {
             NavigationStack {
                 list(selection: nil)

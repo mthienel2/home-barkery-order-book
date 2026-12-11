@@ -55,10 +55,27 @@ struct CrumbTabBar: View {
     }
 }
 
-extension View {
-    /// Leaves room at the bottom for CrumbTabBar so every screen in a tab, pushed ones included,
-    /// can scroll its last row clear of the bar.
-    func reservesCrumbTabBar() -> some View {
-        safeAreaPadding(.bottom, CrumbTabBar.height)
+private struct TabBarClearanceKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// Height of CrumbTabBar for screens inside the tabs; 0 elsewhere.
+    var tabBarClearance: CGFloat {
+        get { self[TabBarClearanceKey.self] }
+        set { self[TabBarClearanceKey.self] = newValue }
     }
+}
+
+private struct ClearsTabBar: ViewModifier {
+    @Environment(\.tabBarClearance) private var clearance
+    func body(content: Content) -> some View {
+        content.safeAreaPadding(.bottom, clearance)
+    }
+}
+
+extension View {
+    /// Put directly on a ScrollView, List or Form: lets its last row scroll clear of the tab bar.
+    /// (Padding the TabView or NavigationStack doesn't reach pushed screens' scroll views.)
+    func clearsTabBar() -> some View { modifier(ClearsTabBar()) }
 }
