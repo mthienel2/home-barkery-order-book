@@ -202,8 +202,9 @@ struct OrderDetailView: View {
         }
         HStack(spacing: 12) {
             if let bakery = bakeries.first {
-                ShareLink(item: OrderPDF(order: order, bakery: bakery), preview: SharePreview("\(order.customer?.shortName ?? "Order") – \(order.status == .quoted ? "Quote" : "Invoice")")) {
-                    Text("Share PDF")
+                let docKind = OrderDocument.Kind.of(order)
+                ShareLink(item: OrderPDF(order: order, bakery: bakery), preview: SharePreview("\(order.customer?.shortName ?? "Order") – \(docKind.rawValue)")) {
+                    Text("Share \(docKind.rawValue.lowercased())")
                 }
                 .buttonStyle(SecondaryButtonStyle())
             }

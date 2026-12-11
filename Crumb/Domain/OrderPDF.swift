@@ -7,7 +7,18 @@ import UIKit
 struct OrderDocument: Sendable {
     struct Line: Sendable { let label: String; let value: String }
 
-    let isQuote: Bool
+    /// Quote before the order is confirmed, invoice while money is owed, receipt once it's paid.
+    enum Kind: String, Sendable {
+        case quote = "Quote", invoice = "Invoice", receipt = "Receipt"
+
+        @MainActor static func of(_ order: Order) -> Kind {
+            if order.isPaidInFull && order.total > 0 { return .receipt }
+            if (order.status == .inquiry || order.status == .quoted) && !order.isDepositPaid { return .quote }
+            return .invoice
+        }
+    }
+
+    let kind: Kind
     let bakeryName: String
     let bakeryCity: String
     let logo: Data?
@@ -22,7 +33,7 @@ struct OrderDocument: Sendable {
 
     var fileName: String {
         let who = customerName.replacingOccurrences(of: " ", with: "-")
-        return "\(isQuote ? "Quote" : "Invoice")-\(who)-\(number).pdf"
+        return "\(kind.rawValue)-\(who)-\(number).pdf"
     }
 }
 
@@ -32,7 +43,7 @@ struct OrderPDF: Transferable {
 
     @MainActor
     init(order: Order, bakery: Bakery) {
-        let isQuote = order.status == .inquiry || order.status == .quoted
+        let kind = OrderDocument.Kind.of(order)
         var details: [OrderDocument.Line] = [
             .init(label: order.fulfillment == .delivery ? "Delivery" : "Pickup",
                   value: order.pickupAt.formatted(.dateTime.weekday(.wide).month(.wide).day().hour().minute())),
@@ -49,25 +60,42 @@ struct OrderPDF: Transferable {
             money.append(.init(label: "Delivery", value: Money.format(order.deliveryFee, cents: true)))
         }
         money.append(.init(label: "Total", value: Money.format(order.total, cents: true)))
-        if order.depositDue > 0 {
-            money.append(.init(label: order.isDepositPaid ? "Deposit paid" : "Deposit to confirm",
-                               value: Money.format(order.depositDue, cents: true)))
+        if kind == .receipt {
+            // Each payment with its date and method, then a zero balance.
+            for p in order.payments.sorted(by: { $0.createdAt < $1.createdAt }) {
+                let what = p.kind == .deposit ? "Deposit" : p.kind == .refund ? "Refund" : "Payment"
+                let when = p.createdAt.formatted(.dateTime.month(.abbreviated).day())
+                let amount = p.kind == .refund ? "−" + Money.format(p.amount, cents: true) : Money.format(p.amount, cents: true)
+                money.append(.init(label: "\(what) · \(p.method.title) · \(when)", value: amount))
+            }
+            money.append(.init(label: "Balance", value: Money.format(0, cents: true)))
+        } else {
+            if order.depositDue > 0 {
+                money.append(.init(label: order.isDepositPaid ? "Deposit paid" : "Deposit to confirm",
+                                   value: Money.format(order.depositDue, cents: true)))
+            }
+            money.append(.init(label: "Balance due", value: Money.format(order.balanceDue, cents: true)))
         }
-        money.append(.init(label: order.isPaidInFull ? "Balance" : "Balance due", value: order.isPaidInFull ? "Paid" : Money.format(order.balanceDue, cents: true)))
 
         document = OrderDocument(
-            isQuote: isQuote,
+            kind: kind,
             bakeryName: bakery.name.isEmpty ? "My Bakery" : bakery.name,
             bakeryCity: bakery.city,
             logo: bakery.logoData,
-            paymentHandles: bakery.paymentHandles,
+            paymentHandles: kind == .receipt ? [:] : bakery.paymentHandles,   // nothing left to pay
             customerName: order.customer?.name ?? "Customer",
             title: order.title,
             number: String(order.id.uuidString.prefix(6)).uppercased(),
             details: details,
             money: money,
             allergens: order.allergens.isEmpty ? "" : "Contains: " + order.allergens.joined(separator: ", "),
-            footer: isQuote ? "This quote holds for 7 days. Your date is reserved once the deposit is received." : "Thank you for your order!"
+            footer: {
+                switch kind {
+                case .quote: "This quote holds for 7 days. Your date is reserved once the deposit is received."
+                case .invoice: "Thank you for your order! Please pay the balance by pickup."
+                case .receipt: "Paid in full. Thank you for your order!"
+                }
+            }()
         )
     }
 
@@ -89,6 +117,8 @@ enum OrderPDFRenderer {
         let muted = UIColor(red: 0x6E/255, green: 0x56/255, blue: 0x75/255, alpha: 1)
         let accent = UIColor(red: 0xD6/255, green: 0x33/255, blue: 0x6C/255, alpha: 1)
         let pink = UIColor(red: 0xFF/255, green: 0xD6/255, blue: 0xE4/255, alpha: 1)
+        let paidFG = UIColor(red: 0x1E/255, green: 0x6B/255, blue: 0x4A/255, alpha: 1)
+        let paidBG = UIColor(red: 0xD3/255, green: 0xF5/255, blue: 0xE6/255, alpha: 1)
 
         func font(_ name: String, _ size: CGFloat) -> UIFont { UIFont(name: name, size: size) ?? .systemFont(ofSize: size) }
         func draw(_ text: String, at point: CGPoint, font: UIFont, color: UIColor, width: CGFloat = 512, align: NSTextAlignment = .left) -> CGFloat {
@@ -112,7 +142,7 @@ enum OrderPDFRenderer {
             if !doc.bakeryCity.isEmpty {
                 _ = draw(doc.bakeryCity, at: CGPoint(x: textLeft, y: y + 30), font: font("Nunito-Regular", 12), color: muted, width: 300)
             }
-            _ = draw(doc.isQuote ? "QUOTE" : "INVOICE", at: CGPoint(x: 350, y: y), font: font("Nunito-Black", 22), color: accent, width: 212, align: .right)
+            _ = draw(doc.kind.rawValue.uppercased(), at: CGPoint(x: 350, y: y), font: font("Nunito-Black", 22), color: accent, width: 212, align: .right)
             _ = draw("#\(doc.number) · \(Date.now.formatted(date: .abbreviated, time: .omitted))", at: CGPoint(x: 350, y: y + 30), font: font("Nunito-Regular", 12), color: muted, width: 212, align: .right)
             y += 90
 
@@ -142,6 +172,18 @@ enum OrderPDFRenderer {
                 _ = draw(line.label, at: CGPoint(x: left, y: y), font: font(bold ? "Nunito-Black" : "Nunito-Regular", bold ? 14 : 12), color: bold ? ink : muted, width: 300)
                 _ = draw(line.value, at: CGPoint(x: 350, y: y), font: font(bold ? "Nunito-Black" : "Nunito-Bold", bold ? 14 : 12), color: ink, width: 212, align: .right)
                 y += 22
+            }
+
+            if doc.kind == .receipt {
+                // "PAID IN FULL" stamp under the totals.
+                y += 6
+                let stamp = "PAID IN FULL"
+                let f = font("Nunito-Black", 13)
+                let w = (stamp as NSString).size(withAttributes: [.font: f]).width + 28
+                let box = CGRect(x: left + 512 - w, y: y, width: w, height: 28)
+                paidBG.setFill(); UIBezierPath(roundedRect: box, cornerRadius: 14).fill()
+                _ = draw(stamp, at: CGPoint(x: box.minX, y: y + 6), font: f, color: paidFG, width: w, align: .center)
+                y += 36
             }
 
             if !doc.paymentHandles.isEmpty {
