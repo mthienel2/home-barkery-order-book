@@ -29,17 +29,24 @@ struct PaymentRequest {
 
     var label: String { kind == .deposit ? "deposit" : "balance" }
 
+    /// The payment note in Venmo, which both the baker and the customer see in their feeds:
+    /// "Sweets by Sam deposit for Dec 18". No order details, since Venmo notes can be public.
+    var venmoNote: String {
+        let day = pickup.formatted(.dateTime.month(.abbreviated).day())
+        let name = bakeryName.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? "\(label.capitalized) for \(day)" : "\(name) \(label) for \(day)"
+    }
+
     /// Opens Venmo's pay screen with recipient, amount and note filled in.
+    /// Spaces in the note are "+" (as in Venmo's own examples), which reads far better than %20.
     var venmoURL: URL? {
-        guard let venmoUser, var c = URLComponents(string: "https://venmo.com/") else { return nil }
-        c.path = "/" + venmoUser
-        c.queryItems = [
-            URLQueryItem(name: "txn", value: "pay"),
-            URLQueryItem(name: "amount", value: amountString),
-            // One word keeps the link short and free of %20s; the message itself says what it's for.
-            URLQueryItem(name: "note", value: label.capitalized),
-        ]
-        return c.url
+        guard let venmoUser,
+              let user = venmoUser.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
+        var safe = CharacterSet.alphanumerics
+        safe.insert(charactersIn: "-._~ ")
+        let note = (venmoNote.addingPercentEncoding(withAllowedCharacters: safe) ?? label)
+            .replacingOccurrences(of: " ", with: "+")
+        return URL(string: "https://venmo.com/\(user)?txn=pay&amount=\(amountString)&note=\(note)")
     }
 
     /// Cash App fills in the amount (it doesn't support a note in the link).

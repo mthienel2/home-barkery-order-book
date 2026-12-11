@@ -15,7 +15,8 @@ final class PaymentRequestTests: XCTestCase {
         XCTAssertEqual(c.path, "/sweets-by-sam")
         XCTAssertEqual(c.queryItems?.first { $0.name == "txn" }?.value, "pay")
         XCTAssertEqual(c.queryItems?.first { $0.name == "amount" }?.value, "65")
-        XCTAssertEqual(c.queryItems?.first { $0.name == "note" }?.value, "Deposit")
+        XCTAssertTrue(url.absoluteString.contains("&note=Sweets+by+Sam+deposit+for+"), url.absoluteString)
+        XCTAssertTrue(r.venmoNote.hasPrefix("Sweets by Sam deposit for "))
     }
 
     func testCashAppLinkAndCents() {
