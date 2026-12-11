@@ -86,7 +86,7 @@ struct PricingScreen: View {
 
     private var ratesSubtitle: String {
         guard let b = bakeries.first else { return "" }
-        return "\(Money.format(b.hourlyRate))/hr · \(NSDecimalNumber(decimal: b.marginPct * 100).intValue)% margin · \(Money.format(b.overheadPerOrder)) overhead"
+        return "\(Money.format(b.hourlyRate))/hr · \(NSDecimalNumber(decimal: b.marginPct * 100).intValue)% profit · \(Money.format(b.overheadPerOrder)) overhead"
     }
 
     /// Opens the editor on a fresh product; it's only kept if they tap Add.
@@ -217,7 +217,7 @@ struct ProductPricingView: View {
             DetailRow(label: "Labor · \(b.laborHours.formatted()) h at \(Money.format(b.hourlyRate))", value: Money.format(b.laborCost, cents: true))
             CrumbDivider()
             DetailRow(label: "Cost", value: Money.format(b.cost, cents: true))
-            DetailRow(label: "Margin · \(NSDecimalNumber(decimal: b.marginPct * 100).intValue)%", value: "+\(Money.format(b.marginAmount, cents: true))")
+            DetailRow(label: "Profit · \(NSDecimalNumber(decimal: b.marginPct * 100).intValue)%", value: "+\(Money.format(b.marginAmount, cents: true))")
         }
         .crumbCard()
     }
@@ -258,16 +258,16 @@ struct RatesSheet: View {
             Form {
                 Section {
                     DecimalField(title: "Hourly rate", prefix: "$", suffix: "/hr", value: $bakery.hourlyRate)
-                    PercentField(title: "Target margin", value: $bakery.marginPct)
+                    PercentField(title: "Profit margin", value: $bakery.marginPct)
                     DecimalField(title: "Overhead per order", prefix: "$", value: $bakery.overheadPerOrder)
                     DecimalField(title: "Round prices to", prefix: "$", value: $bakery.roundingStep)
                 } footer: {
                     FieldHints([
                         ("Hourly rate", "What you pay yourself for each hands-on hour."),
-                        ("Target margin", "Profit on top of all your costs, for the business: new pans, slow weeks, growth."),
+                        ("Profit margin", "Added on top of all your costs, for the business: new pans, slow weeks, growth."),
                         ("Overhead per order", "A flat amount for the hidden costs: oven power, card fees, gas for deliveries, wear on tools."),
                         ("Round prices to", "Keeps prices tidy. With $5, $73 becomes $75."),
-                        ("How it adds up", "(ingredients + packaging + overhead + hours × rate) + margin, then rounded."),
+                        ("How it adds up", "(ingredients + packaging + overhead + hours × rate) + profit, then rounded."),
                     ])
                 }
             }

@@ -24,15 +24,15 @@ struct MoreScreen: View {
                         profileCard
                         storefrontCard
                         VStack(spacing: 0) {
-                            link("Customers", "Contacts, allergies, birthdays", count: customers.count) { CustomersView() }
+                            link("Customers", "Everyone you bake for, with allergies and birthdays", count: customers.count) { CustomersView() }
                             CrumbDivider().padding(.horizontal, 16)
-                            link("Products & recipes", "Templates and ingredient costs", count: templates.count) { ProductsListView() }
+                            link("Products & recipes", "What you sell and what it costs to make", count: templates.count) { ProductsListView() }
                             CrumbDivider().padding(.horizontal, 16)
-                            link("Business profile", "Logo, city, payment handles") { if let b = bakeries.first { BusinessProfileView(bakery: b) } }
+                            link("Business profile", "Your name, logo and how customers pay you") { if let b = bakeries.first { BusinessProfileView(bakery: b) } }
                         }
                         .crumbCard(padding: 0)
                         VStack(spacing: 0) {
-                            link("Capacity", "Orders per day and week") { CapacitySettingsView() }
+                            link("Capacity", "How many orders you can take") { CapacitySettingsView() }
                             CrumbDivider().padding(.horizontal, 16)
                             link("Deposits", depositSubtitle) { if let b = bakeries.first { DepositSettingsView(bakery: b) } }
                             CrumbDivider().padding(.horizontal, 16)
@@ -47,9 +47,9 @@ struct MoreScreen: View {
                             }
                             .buttonStyle(.plain)
                             CrumbDivider().padding(.horizontal, 16)
-                            link("Account", "Sign in, delete account") { AccountView() }
+                            link("Account", "Back up with Apple, use on another device") { AccountView() }
                             CrumbDivider().padding(.horizontal, 16)
-                            link("Help & feedback", "Send feedback, email support") { HelpView() }
+                            link("Help & feedback", "Questions, ideas, something broken") { HelpView() }
                         }
                         .crumbCard(padding: 0)
                     }
@@ -253,16 +253,20 @@ struct CustomerDetailView: View {
                 TextField("Phone", text: $customer.phone).keyboardType(.phonePad)
                 TextField("Email", text: $customer.email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
             }
-            Section("Allergies") {
+            Section {
                 TextField("e.g. tree nuts", text: $customer.allergies, axis: .vertical)
+            } header: { Text("Allergies") } footer: {
+                Text("Shown in pink whenever you take an order for them.")
             }
-            Section("Birthday") {
+            Section {
                 Toggle("Remind me", isOn: $hasBirthday)
                 if hasBirthday {
                     DatePicker("Birthday", selection: Binding(get: { customer.birthday ?? .now }, set: { customer.birthday = $0 }), displayedComponents: .date)
                 }
+            } header: { Text("Birthday") } footer: {
+                Text("Get a heads-up before their birthday, a good time to offer a cake.")
             }
-            Section("Notes") { TextField("Notes", text: $customer.notes, axis: .vertical) }
+            Section("Notes") { TextField("Only you see these", text: $customer.notes, axis: .vertical) }
             Section("Orders · \(Money.format(customer.totalSpent)) spent") {
                 ForEach(customer.orders.sorted { $0.pickupAt > $1.pickupAt }) { o in
                     HStack {
@@ -299,11 +303,13 @@ struct BusinessProfileView: View {
 
     var body: some View {
         Form {
-            Section("Bakery") {
-                TextField("Bakery name", text: $bakery.name)
+            Section {
+                TextField("Bakery name (e.g. Sweets by Sam)", text: $bakery.name)
                 TextField("City", text: $bakery.city)
-                TextField("Short bio", text: $bakery.bio, axis: .vertical)
+                TextField("Short bio (optional)", text: $bakery.bio, axis: .vertical)
                 PhotosPicker(bakery.logoData == nil ? "Add logo" : "Change logo", selection: $logoItem, matching: .images)
+            } header: { Text("Bakery") } footer: {
+                FieldHints([("Shown on", "the top of your quotes, invoices and receipts, and at the end of payment requests.")])
             }
             Section {
                 ForEach(PaymentMethod.allCases.filter { $0 != .cash && $0 != .card && $0 != .other }) { m in
@@ -349,10 +355,16 @@ struct DepositSettingsView: View {
                 PercentField(title: "Default deposit", value: $bakery.depositPctDefault)
                 Stepper("Balance reminder \(bakery.balanceReminderDays) days before pickup", value: $bakery.balanceReminderDays, in: 0...14)
             } footer: {
-                Text("You’ll also get a “pickup tomorrow” reminder the evening before, and a nudge if a quoted deposit hasn’t come in after 2 days.")
+                FieldHints([
+                    ("Default deposit", "The share of the price you ask for up front to hold the date. Many bakers ask 25–50%. You can change it on any order."),
+                    ("Balance reminder", "When Crumblebake reminds you to collect the rest."),
+                    ("Also", "a “pickup tomorrow” reminder the evening before, and a nudge if a quoted deposit hasn’t come in after 2 days."),
+                ])
             }
             Section {
                 Button("Allow notifications") { Task { await ReminderScheduler.requestAuthorization() } }
+            } footer: {
+                Text("Reminders only show up if Crumblebake is allowed to send notifications.")
             }
         }
         .disabled(isReadOnly)
@@ -376,13 +388,19 @@ struct CapacitySettingsView: View {
                 limitRow("Orders per day", scope: .day)
                 limitRow("Orders per week", scope: .week)
             } footer: {
-                Text("Crumblebake warns you when a new order goes over a limit. It never blocks you.")
+                FieldHints([
+                    ("Limits", "The most orders you want on one day or in one week. When a new order would go over, Crumblebake warns you. It never blocks you."),
+                    ("Tip", "Most bakers only need orders per day. Tap − down to “No limit” to turn one off."),
+                ])
             }
             Section {
                 unitsRow("Capacity units per day", scope: .day)
                 unitsRow("Capacity units per week", scope: .week)
             } header: { Text("Capacity units (optional)") } footer: {
-                Text("Weigh bigger jobs more: set units on each product size, e.g. a two-tier cake = 2, a dozen cookies = 0.5.")
+                FieldHints([
+                    ("When to use", "If some orders are much bigger than others, count them by size instead of one each."),
+                    ("How", "Give each product size a number in Edit product: a regular cake 1, a two-tier 2, a dozen cookies 0.5. Then set how many units fit in a day."),
+                ])
             }
         }
         .disabled(isReadOnly)
@@ -440,9 +458,11 @@ struct BackupView: View {
             } header: { Text("Cloud backup") } footer: {
                 Text("Your order book lives on this device and is backed up to Crumblebake’s cloud. Sign in with Apple (Settings › Account) to use it on more devices.")
             }
-            Section("Export") {
+            Section {
                 ShareLink("Export orders (CSV)", item: CSVFile(name: "crumblebake-orders.csv", text: CSVExporter.orders(orders)), preview: SharePreview("crumblebake-orders.csv"))
                 ShareLink("Export customers (CSV)", item: CSVFile(name: "crumblebake-customers.csv", text: CSVExporter.customers(customers)), preview: SharePreview("crumblebake-customers.csv"))
+            } header: { Text("Export") } footer: {
+                Text("A spreadsheet of everything, for taxes or your own records. Opens in Numbers, Excel or Google Sheets.")
             }
         }
         .font(.crumbBody)
