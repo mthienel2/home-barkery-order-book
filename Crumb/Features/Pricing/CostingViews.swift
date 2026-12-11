@@ -141,6 +141,7 @@ struct RecipesList: View {
     @Query(sort: \Recipe.name) private var recipes: [Recipe]
     @Environment(\.modelContext) private var context
     @Environment(\.isReadOnly) private var isReadOnly
+    @State private var newRecipe: Recipe?
 
     var body: some View {
         VStack(spacing: 10) {
@@ -168,18 +169,26 @@ struct RecipesList: View {
                 .buttonStyle(.plain)
             }
             Button("+ Add recipe") {
-                let r = Recipe(name: "New recipe", yieldNote: "One 8″ layer")
+                // Opens the editor on a fresh recipe; it's only kept if they tap Add.
+                let r = Recipe(name: "", yieldNote: "")
                 context.insert(r)
-                try? context.save()
+                newRecipe = r
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(isReadOnly)
+        }
+        .sheet(item: $newRecipe) { r in
+            NavigationStack { RecipeEditor(recipe: r, isNew: true) }
+                .interactiveDismissDisabled()
         }
     }
 }
 
 struct RecipeEditor: View {
     @Bindable var recipe: Recipe
+    /// A recipe that doesn't exist yet: shown in a sheet with Cancel (throw away) and Add.
+    var isNew = false
+    @FocusState private var nameFocused: Bool
     @Query(sort: \Ingredient.name) private var ingredients: [Ingredient]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -189,12 +198,13 @@ struct RecipeEditor: View {
     var body: some View {
         Form {
             Section {
-                TextField("Recipe name", text: $recipe.name)
+                TextField("Recipe name (e.g. Vanilla sponge)", text: $recipe.name)
+                    .focused($nameFocused)
                 TextField("Makes (e.g. one 8″ layer)", text: $recipe.yieldNote)
             }
             Section {
                 ForEach(recipe.items.sorted { ($0.ingredient?.name ?? "") < ($1.ingredient?.name ?? "") }) { item in
-                    RecipeItemRow(item: item, ingredients: ingredients)
+                    RecipeItemRow(item: item, ingredients: ingredients) { remove(item) }
                 }
                 .onDelete(perform: deleteItems)
                 if ingredients.isEmpty {
@@ -211,7 +221,7 @@ struct RecipeEditor: View {
                     }
                 }
             } header: { Text("Ingredients") } footer: {
-                Text("Swipe to remove. Units convert automatically within weight (g, oz, lb…) or volume (cup, tbsp…).")
+                Text("Tap − to remove an ingredient. Units convert automatically within weight (g, oz, lb…) or volume (cup, tbsp…).")
             }
             Section {
                 HStack {
@@ -220,8 +230,10 @@ struct RecipeEditor: View {
                     Text(Money.format(recipe.batchCost, cents: true)).font(.nunito(20, .black))
                 }
             }
-            Section {
-                Button("Delete recipe", role: .destructive) { confirmDelete = true }
+            if !isNew {
+                Section {
+                    Button("Delete recipe", role: .destructive) { confirmDelete = true }
+                }
             }
         }
         .disabled(isReadOnly)
@@ -229,9 +241,26 @@ struct RecipeEditor: View {
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
-        .navigationTitle(recipe.name)
+        .navigationTitle(isNew ? "New recipe" : recipe.name)
         .navigationBarTitleDisplayMode(.inline)
-        .onDisappear(perform: markChanged)
+        .toolbar {
+            if isNew {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        context.insert(PendingDeletion(table: "recipes", rowID: recipe.id))
+                        context.delete(recipe)
+                        try? context.save()
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") { markChanged(); dismiss() }
+                        .disabled(recipe.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .onAppear { if isNew { nameFocused = true } }
+        .onDisappear { if !isNew { markChanged() } }
         .alert("Delete \(recipe.name)?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
@@ -241,6 +270,13 @@ struct RecipeEditor: View {
                 dismiss()
             }
         } message: { Text("Products using it go back to a typed-in ingredient cost.") }
+    }
+
+    private func remove(_ item: RecipeItem) {
+        context.insert(PendingDeletion(table: "recipe_items", rowID: item.id))
+        recipe.items.removeAll { $0.id == item.id }
+        context.delete(item)
+        markChanged()
     }
 
     private func deleteItems(_ offsets: IndexSet) {
@@ -265,6 +301,7 @@ struct RecipeEditor: View {
 private struct RecipeItemRow: View {
     @Bindable var item: RecipeItem
     let ingredients: [Ingredient]
+    var onRemove: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -272,6 +309,11 @@ private struct RecipeItemRow: View {
                 Text(item.ingredient?.name ?? "Missing ingredient").font(.crumbBodyBold)
                 Spacer()
                 Text(item.isConvertible ? Money.format(item.cost, cents: true) : "—").font(.crumbBodyBold)
+                Button(action: onRemove) {
+                    Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.dueFG)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Remove \(item.ingredient?.name ?? "ingredient")")
             }
             HStack {
                 NumberBox(value: Binding(get: { item.qty }, set: { item.qty = $0 ?? 0 }), placeholder: "Qty", minWidth: 80)
