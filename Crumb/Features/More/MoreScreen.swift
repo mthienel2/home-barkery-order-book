@@ -151,10 +151,32 @@ struct MoreScreen: View {
 
 struct ProductsListView: View {
     @Query(sort: \ProductTemplate.name) private var templates: [ProductTemplate]
+    @Environment(\.modelContext) private var context
+    @Environment(\.isReadOnly) private var isReadOnly
+    @State private var pendingDelete: ProductTemplate?
 
     var body: some View {
-        List(templates) { t in
-            NavigationLink(t.name) { ProductPricingView(template: t) }
+        List {
+            ForEach(templates) { t in
+                NavigationLink(t.name) { ProductPricingView(template: t) }
+                    .swipeActions {
+                        if !isReadOnly {
+                            Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = t }
+                        }
+                    }
+            }
+        }
+        .confirmationDialog(
+            "Delete \(pendingDelete?.name ?? "product")?",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Delete product", role: .destructive) {
+                if let t = pendingDelete { ProductTemplate.delete(t, in: context) }
+                pendingDelete = nil
+            }
+        } message: {
+            Text("Orders you already took for it keep their details and price.")
         }
         .font(.crumbBody)
         .scrollContentBackground(.hidden)

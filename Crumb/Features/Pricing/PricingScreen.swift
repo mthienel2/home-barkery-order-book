@@ -278,11 +278,25 @@ struct ProductEditor: View {
                 Section {
                     ForEach($template.sizeOptions) { $size in
                         VStack(alignment: .leading) {
-                            TextField("Size name", text: $size.name).font(.crumbBodyBold)
-                            Stepper("Serves \(size.servings)", value: $size.servings, in: 1...300)
+                            HStack {
+                                TextField("Size name", text: $size.name).font(.crumbBodyBold)
+                                if template.sizeOptions.count > 1 {
+                                    Button(role: .destructive) {
+                                        let id = size.id
+                                        template.sizeOptions.removeAll { $0.id == id }
+                                    } label: {
+                                        Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.dueFG)
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel("Remove \(size.name)")
+                                }
+                            }
+                            if template.showsServings {
+                                Stepper("Serves \(size.servings)", value: $size.servings, in: 1...300)
+                            }
                             DecimalField(title: "Batches", value: $size.batchMultiplier)
                             DecimalField(title: "Labor hours", value: $size.laborHours)
-                            DecimalField(title: "Cake units", value: $size.capacityUnits)
+                            DecimalField(title: "Capacity units", value: $size.capacityUnits)
                         }
                     }
                     .onDelete { template.sizeOptions.remove(atOffsets: $0) }
@@ -297,7 +311,20 @@ struct ProductEditor: View {
                         HStack {
                             TextField("Level", text: $level.name)
                             DecimalField(title: "+ hours", value: $level.extraHours).frame(maxWidth: 150)
+                            if template.designLevels.count > 1 {
+                                Button(role: .destructive) {
+                                    let id = level.id
+                                    template.designLevels.removeAll { $0.id == id }
+                                } label: {
+                                    Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.dueFG)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Remove \(level.name)")
+                            }
                         }
+                    }
+                    Button("Add design level") {
+                        template.designLevels.append(DesignLevelOption(name: "New level", example: "", extraHours: 0))
                     }
                 }
                 Section("Flavors") {
