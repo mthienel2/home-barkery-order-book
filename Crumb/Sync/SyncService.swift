@@ -96,6 +96,9 @@ final class SyncService {
         if let session = try? await client.auth.session { return session.user.id }
         // Requires "Allow anonymous sign-ins" in Supabase → Authentication → Sign In / Providers.
         let session = try await client.auth.signInAnonymously()
+        // First launch: refreshAccount() ran before this session existed, so identify now.
+        // Otherwise PostHog and RevenueCat keep the device's anonymous ids until the next launch.
+        Telemetry.identify(userID: session.user.id, signedInWithApple: false)
         return session.user.id
     }
 
