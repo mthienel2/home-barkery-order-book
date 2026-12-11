@@ -264,7 +264,7 @@ struct CustomerDetailView: View {
                     DatePicker("Birthday", selection: Binding(get: { customer.birthday ?? .now }, set: { customer.birthday = $0 }), displayedComponents: .date)
                 }
             } header: { Text("Birthday") } footer: {
-                Text("Get a heads-up before their birthday, a good time to offer a cake.")
+                Text("Get a reminder a week before their birthday, a good time to offer a cake.")
             }
             Section("Notes") { TextField("Only you see these", text: $customer.notes, axis: .vertical) }
             Section("Orders · \(Money.format(customer.totalSpent)) spent") {
