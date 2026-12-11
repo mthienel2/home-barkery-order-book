@@ -60,6 +60,20 @@ enum Telemetry {
     }
 
     /// Logs an error that was handled (so it doesn't crash) but is still worth knowing about.
+    /// Sends in-app feedback to Sentry's User Feedback, which emails project members
+    /// (and lists it under User Feedback in Sentry) with the app version and device attached.
+    static func sendFeedback(_ message: String, replyTo: String?) {
+        let footer = "\n\n— Crumblebake \(AppInfo.version) · \(AppInfo.deviceModel) · iOS \(AppInfo.osVersion)"
+        SentrySDK.capture(feedback: SentryFeedback(
+            message: message + footer,
+            name: nil,
+            email: replyTo,
+            source: .custom,
+            associatedEventId: nil,
+            attachments: nil
+        ))
+    }
+
     static func record(_ error: Error, context: String) {
         SentrySDK.capture(error: error) { scope in
             scope.setTag(value: context, key: "context")

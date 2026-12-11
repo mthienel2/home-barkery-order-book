@@ -439,6 +439,8 @@ final class SyncService {
         let row = FeedbackRecord(message: message, reply_to: replyTo, app_version: AppInfo.version,
                                  device: AppInfo.deviceModel, os_version: AppInfo.osVersion)
         try await client.from("feedback").insert(row, returning: .minimal).execute()
+        // Supabase keeps the record; Sentry's User Feedback emails it to you.
+        Telemetry.sendFeedback(message, replyTo: replyTo)
         Telemetry.track(.feedbackSent, ["wants_reply": replyTo != nil])
     }
 
