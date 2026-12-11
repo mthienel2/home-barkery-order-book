@@ -172,7 +172,7 @@ struct ProductsListView: View {
         ) {
             Button("Cancel", role: .cancel) { pendingDelete = nil }
             Button("Delete product", role: .destructive) {
-                if let t = pendingDelete { ProductTemplate.delete(t, in: context) }
+                if let t = pendingDelete { SafeDelete.afterClosing { ProductTemplate.delete(t, in: context) } }
                 pendingDelete = nil
             }
         } message: {

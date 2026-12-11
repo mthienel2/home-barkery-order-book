@@ -98,12 +98,12 @@ struct IngredientEditor: View {
             .alert("Delete \(name)?", isPresented: $confirmDelete) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) {
-                    if let ingredient {
-                        context.insert(PendingDeletion(table: "ingredients", rowID: ingredient.id))
-                        context.delete(ingredient)
+                    guard let ing = ingredient else { dismiss(); return }
+                    SafeDelete.afterClosing(dismiss) {
+                        context.insert(PendingDeletion(table: "ingredients", rowID: ing.id))
+                        context.delete(ing)
                         try? context.save()
                     }
-                    dismiss()
                 }
             }
         }
@@ -203,6 +203,11 @@ struct RecipeEditor: View {
     @State private var confirmDelete = false
 
     var body: some View {
+        // Deleted while still on screen (closing animation, list refresh): draw nothing.
+        if recipe.isAlive { content } else { Color.clear }
+    }
+
+    @ViewBuilder private var content: some View {
         Form {
             Section {
                 TextField("Recipe name (e.g. Vanilla sponge)", text: $recipe.name)
@@ -258,10 +263,12 @@ struct RecipeEditor: View {
             if isNew {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        context.insert(PendingDeletion(table: "recipes", rowID: recipe.id))
-                        context.delete(recipe)
-                        try? context.save()
-                        dismiss()
+                        let r = recipe
+                        SafeDelete.afterClosing(dismiss) {
+                            context.insert(PendingDeletion(table: "recipes", rowID: r.id))
+                            context.delete(r)
+                            try? context.save()
+                        }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -275,10 +282,12 @@ struct RecipeEditor: View {
         .alert("Delete \(recipe.name)?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
-                context.insert(PendingDeletion(table: "recipes", rowID: recipe.id))
-                context.delete(recipe)
-                try? context.save()
-                dismiss()
+                let r = recipe
+                SafeDelete.afterClosing(dismiss) {
+                    context.insert(PendingDeletion(table: "recipes", rowID: r.id))
+                    context.delete(r)
+                    try? context.save()
+                }
             }
         } message: { Text("Products using it go back to a typed-in ingredient cost.") }
     }

@@ -66,7 +66,7 @@ struct PricingScreen: View {
             ) {
                 Button("Cancel", role: .cancel) { pendingDelete = nil }
                 Button("Delete product", role: .destructive) {
-                    if let t = pendingDelete { ProductTemplate.delete(t, in: context) }
+                    if let t = pendingDelete { SafeDelete.afterClosing { ProductTemplate.delete(t, in: context) } }
                     pendingDelete = nil
                 }
             } message: {
@@ -102,6 +102,11 @@ private struct ProductPriceRow: View {
     let bakery: Bakery?
 
     var body: some View {
+        // Deleted while still on screen (closing animation, list refresh): draw nothing.
+        if template.isAlive { content } else { Color.clear }
+    }
+
+    @ViewBuilder private var content: some View {
         let size = template.orderedSizes.first
         let breakdown = bakery.map { PricingEngine.price(template.pricingInput(size: size, designLevel: template.orderedDesignLevels.first, bakery: $0)) }
         HStack(spacing: 12) {
@@ -141,6 +146,11 @@ struct ProductPricingView: View {
     private var level: DesignLevelOption? { template.designLevels.first { $0.name == levelName } ?? template.orderedDesignLevels.first }
 
     var body: some View {
+        // Deleted while still on screen (closing animation, list refresh): draw nothing.
+        if template.isAlive { content } else { Color.clear }
+    }
+
+    @ViewBuilder private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -191,8 +201,8 @@ struct ProductPricingView: View {
         .alert("Delete \(template.name)?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete product", role: .destructive) {
-                dismiss()
-                ProductTemplate.delete(template, in: context)
+                let t = template
+                SafeDelete.afterClosing(dismiss) { ProductTemplate.delete(t, in: context) }
             }
         } message: {
             Text("Orders you already took for it keep their details and price.")
@@ -289,6 +299,11 @@ struct ProductEditor: View {
     @Environment(\.modelContext) private var context
 
     var body: some View {
+        // Deleted while still on screen (closing animation, list refresh): draw nothing.
+        if template.isAlive { content } else { Color.clear }
+    }
+
+    @ViewBuilder private var content: some View {
         NavigationStack {
             Form {
                 Section {
@@ -402,9 +417,9 @@ struct ProductEditor: View {
                 if isNew {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") {
-                            ProductTemplate.delete(template, in: context)
-                            dismiss()
+                            let t = template
                             onFinish(false)
+                            SafeDelete.afterClosing(dismiss) { ProductTemplate.delete(t, in: context) }
                         }
                     }
                 }
