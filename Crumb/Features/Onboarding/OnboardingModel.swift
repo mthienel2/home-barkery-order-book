@@ -83,7 +83,7 @@ final class OnboardingModel {
             case .cake6: ("Layer cake", "6″ two-layer")
             case .cookies: ("Decorated sugar cookies", "Dozen")
             case .cupcakes: ("Cupcakes", "Dozen cupcakes")
-            case .sourdough: ("Sourdough loaf", "1 loaf")
+            case .sourdough: ("Sourdough loaf", "Loaf")
             }
         }
 
