@@ -47,6 +47,12 @@ struct OrderDetailView: View {
                 Menu {
                     Button("Edit order", systemImage: "pencil") { showEdit = true }
                     Button("Same as last time", systemImage: "plus.square.on.square") { showDuplicate = true }
+                    if !order.isPaidInFull && order.status != .cancelled {
+                        // Customers sometimes pay the balance early; the main button only asks at pickup.
+                        Button("Record a payment", systemImage: "dollarsign.circle") {
+                            paymentSheet = (!order.isDepositPaid && order.depositDue > 0) ? .deposit : .balance
+                        }
+                    }
                     Menu("Set status") {
                         ForEach(OrderStatus.allCases) { s in
                             Button(s.title) { order.status = s; save() }
@@ -207,14 +213,33 @@ struct OrderDetailView: View {
         }
     }
 
+    /// The one next step for this order, walking the progress bar a stage at a time:
+    /// deposit (or confirm) → start baking → ready → balance paid → picked up / delivered.
     @ViewBuilder private var primaryAction: some View {
-        if !order.isDepositPaid && order.depositDue > 0 {
-            Button("Deposit received") { paymentSheet = .deposit }.buttonStyle(PrimaryButtonStyle())
-        } else if !order.isPaidInFull {
-            Button("Mark paid") { paymentSheet = .balance }.buttonStyle(PrimaryButtonStyle())
-        } else if order.status != .completed {
-            Button("Completed") { order.status = .completed; save() }.buttonStyle(PrimaryButtonStyle())
+        let delivery = order.fulfillment == .delivery
+        let early: Set<OrderStatus> = [.inquiry, .quoted, .confirmed]
+        Group {
+            if early.contains(order.status) && !order.isDepositPaid && order.depositDue > 0 {
+                Button("Deposit received") { paymentSheet = .deposit }
+            } else if order.status == .inquiry || order.status == .quoted {
+                Button("Confirm order") { advance(to: .confirmed) }
+            } else if order.status == .confirmed {
+                Button("Start baking") { advance(to: .inProgress) }
+            } else if order.status == .inProgress {
+                Button(delivery ? "Ready to deliver" : "Ready for pickup") { advance(to: .ready) }
+            } else if order.status == .ready && !order.isPaidInFull {
+                Button("Mark paid") { paymentSheet = .balance }
+            } else if order.status == .ready {
+                Button(delivery ? "Delivered" : "Picked up") { advance(to: .completed) }
+            }
         }
+        .buttonStyle(PrimaryButtonStyle())
+    }
+
+    private func advance(to status: OrderStatus) {
+        order.status = status
+        Telemetry.track(.orderStatusChanged, ["status": status.rawValue, "via": "next_step"])
+        save()
     }
 
     // MARK: Actions
