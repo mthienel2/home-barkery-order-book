@@ -1,7 +1,7 @@
 import SwiftUI
 import StoreKit
 
-/// Mockup: project/AppPaywall.dc.html — "Bake more. Chase less."
+/// Design: onboarding canvas, screen 12 — "Saturday, sorted."
 /// Honest billing: trial length, first-charge date and how to cancel sit above the button.
 /// No timers, no fake discounts. `canClose` is false for the hard paywall after onboarding.
 struct PaywallView: View {
@@ -29,13 +29,9 @@ struct PaywallView: View {
                         .accessibilityLabel("Close")
                     }
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Bake more.\nChase less.")
-                        .font(.nunito(40, .black, relativeTo: .largeTitle))
-                    Text("Every order, price and payment in one calm place, so your kitchen time goes to baking.")
-                        .font(.crumbBody)
-                        .foregroundStyle(Sprinkles.muted)
-                }
+                Text("Saturday, sorted.")
+                    .font(.nunito(32, .black, relativeTo: .largeTitle))
+                    .accessibilityAddTraits(.isHeader)
 
                 saturdayCard
                 beforeAfter
@@ -112,38 +108,34 @@ struct PaywallView: View {
 
     // MARK: Sections
 
+    /// Answers from onboarding (their bake, price and wage); generic if they skipped it.
+    private var personal: PaywallPersonal { PaywallPersonal.saved ?? .generic }
+
+    /// The relief: their week, already handled.
     private var saturdayCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Saturday, sorted").font(.nunito(17, .black))
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Friday, 9:00 PM").font(.crumbLabelBold).foregroundStyle(Sprinkles.muted)
                 Spacer()
-                Text("Friday, 9:00 PM").font(.crumbCaption).foregroundStyle(Sprinkles.muted)
+                Text("Feet up").font(.crumbLabelBold).foregroundStyle(Sprinkles.accent)
             }
-            ForEach(["3 cakes confirmed for pickup", "Every deposit is in", "You know you earned $31 an hour"], id: \.self) { line in
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .black))
-                        .foregroundStyle(Sprinkles.onMint)
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(Sprinkles.mint))
-                    Text(line).font(.crumbBodyBold)
-                }
-            }
+            CheckRow(title: "\(personal.confirmedTomorrow) \(personal.confirmedTomorrow == 1 ? "order" : "orders") confirmed for tomorrow",
+                     detail: "Times, flavors and allergies in one list")
+            CheckRow(title: "Every deposit is already in", detail: "Nobody chased, nothing awkward")
+            CheckRow(title: "This week paid you \(personal.wageText)", detail: personal.priceLine)
         }
         .crumbCard()
-        .accessibilityElement(children: .combine)
     }
 
     private var beforeAfter: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach([
-                ("Scrolling DMs for order details at midnight", "Every order, one tap away"),
-                ("Guessing a price and hoping it covers butter", "A price that pays you for your time"),
-                ("Texting people about deposits", "Reminders that do the chasing"),
+                (personal.beforeOrders, "Every order, one tap away"),
+                (personal.beforePrice, "A price that pays you for your time"),
             ], id: \.0) { pair in
                 let before = pair.0
                 let after = pair.1
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(before).font(.crumbLabel).strikethrough().foregroundStyle(Sprinkles.muted)
                     Text(after).font(.crumbBodyBold)
                 }
@@ -151,6 +143,7 @@ struct PaywallView: View {
                 .accessibilityLabel("Instead of \(before.lowercased()): \(after.lowercased())")
             }
         }
+        .padding(.horizontal, 4)
     }
 
     private var plans: some View {

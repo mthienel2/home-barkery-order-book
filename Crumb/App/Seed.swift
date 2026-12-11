@@ -49,6 +49,11 @@ enum Seed {
         return result
     }
 
+    /// Every starter template, for looking one up by name.
+    static func allStarterTemplates() -> [ProductTemplate] {
+        starterTemplates() + [cupcakes(), dessertBox(), sourdough()]
+    }
+
     static func cupcakes() -> ProductTemplate {
         ProductTemplate(
             name: "Cupcakes", category: "cupcakes", baseLaborHours: Decimal(string: "1.5")!, packagingCost: 3,
