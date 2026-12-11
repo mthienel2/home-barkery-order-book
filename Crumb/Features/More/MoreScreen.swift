@@ -379,10 +379,10 @@ struct CapacitySettingsView: View {
                 Text("Crumblebake warns you when a new order goes over a limit. It never blocks you.")
             }
             Section {
-                unitsRow("Cake units per day", scope: .day)
-                unitsRow("Cake units per week", scope: .week)
-            } header: { Text("Cake units (optional)") } footer: {
-                Text("Set units on each product size, e.g. a two-tier cake = 2, a dozen cookies = 0.5.")
+                unitsRow("Capacity units per day", scope: .day)
+                unitsRow("Capacity units per week", scope: .week)
+            } header: { Text("Capacity units (optional)") } footer: {
+                Text("Weigh bigger jobs more: set units on each product size, e.g. a two-tier cake = 2, a dozen cookies = 0.5.")
             }
         }
         .disabled(isReadOnly)

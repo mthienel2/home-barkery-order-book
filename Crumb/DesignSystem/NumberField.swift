@@ -64,7 +64,7 @@ struct NumberBox: View {
             if let prefix { Text(prefix).foregroundStyle(Sprinkles.muted) }
             TextField(placeholder, text: $text)
                 .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(.center)
                 .focused($focused)
                 .fixedSize(horizontal: false, vertical: true)
             if let suffix { Text(suffix).foregroundStyle(Sprinkles.muted) }
