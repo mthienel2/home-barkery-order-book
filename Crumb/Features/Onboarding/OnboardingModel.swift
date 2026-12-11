@@ -43,7 +43,7 @@ final class OnboardingModel {
     enum Volume: String, CaseIterable, Identifiable {
         case few = "1–5 orders", some = "6–10 orders", many = "11–20 orders", lots = "More than 20"
         var id: String { rawValue }
-        /// Starting limits (per day, per week); editable later in More › Capacity.
+        /// Starting limits (per day, per week); editable later in Settings › Capacity.
         var limits: (day: Int, week: Int) {
             switch self {
             case .few: (2, 6)

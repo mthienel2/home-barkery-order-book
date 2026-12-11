@@ -438,7 +438,7 @@ struct BackupView: View {
                 Button("Sync now") { Task { await sync.syncNow() } }
                     .disabled(!sync.isConfigured)
             } header: { Text("Cloud backup") } footer: {
-                Text("Your order book lives on this device and is backed up to Crumblebake’s cloud. Sign in with Apple (More › Account) to use it on more devices.")
+                Text("Your order book lives on this device and is backed up to Crumblebake’s cloud. Sign in with Apple (Settings › Account) to use it on more devices.")
             }
             Section("Export") {
                 ShareLink("Export orders (CSV)", item: CSVFile(name: "crumblebake-orders.csv", text: CSVExporter.orders(orders)), preview: SharePreview("crumblebake-orders.csv"))

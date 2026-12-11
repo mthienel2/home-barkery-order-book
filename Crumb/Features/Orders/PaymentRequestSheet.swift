@@ -116,7 +116,7 @@ struct PaymentRequestSheet: View {
                     }
 
                     if !request.hasAnyMethod {
-                        Text("Add your Venmo, Cash App or Zelle in More › Business profile, and this message will include links that open the app with the amount filled in.")
+                        Text("Add your Venmo, Cash App or Zelle in Settings › Business profile, and this message will include links that open the app with the amount filled in.")
                             .font(.crumbLabelBold)
                             .foregroundStyle(Sprinkles.dueFG)
                             .padding(14)

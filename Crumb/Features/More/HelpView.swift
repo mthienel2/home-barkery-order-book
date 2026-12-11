@@ -41,7 +41,7 @@ enum AppInfo {
     static var osVersion: String { UIDevice.current.systemVersion }
 }
 
-/// More › Help & feedback: send feedback in the app, email support, and the support / privacy pages.
+/// Settings › Help & feedback: send feedback in the app, email support, and the support / privacy pages.
 struct HelpView: View {
     @Environment(SyncService.self) private var sync
     @Environment(\.openURL) private var openURL
