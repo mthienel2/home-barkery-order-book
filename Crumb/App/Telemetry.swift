@@ -35,18 +35,22 @@ enum Telemetry {
             PostHogSDK.shared.setup(config)
             analyticsOn = true
         }
+
+        RevenueCatBridge.start()
     }
 
     /// Ties crash reports and analytics to the (anonymous) account, never to an email.
     static func identify(userID: UUID, signedInWithApple: Bool) {
         let id = userID.uuidString.lowercased()
         SentrySDK.setUser(User(userId: id))
+        RevenueCatBridge.identify(id)
         guard analyticsOn else { return }
         PostHogSDK.shared.identify(id, userProperties: ["signed_in_with_apple": signedInWithApple])
     }
 
     static func reset() {
         SentrySDK.setUser(nil)
+        RevenueCatBridge.reset()
         if analyticsOn { PostHogSDK.shared.reset() }
     }
 

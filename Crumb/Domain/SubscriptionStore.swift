@@ -7,8 +7,9 @@ import StoreKit
 ///
 /// In the simulator, purchases run against `Crumb/Crumb.storekit` (set on the Run scheme), so the
 /// whole paywall can be tested with no App Store Connect or RevenueCat setup. Before TestFlight:
-/// create the same product IDs in App Store Connect. RevenueCat can then be added in observer mode
-/// (`purchasesAreCompletedBy: .myApp`) for webhooks and analytics without changing this flow.
+/// create the same product IDs in App Store Connect. RevenueCat watches these purchases
+/// (`purchasesAreCompletedBy: .myApp`, see RevenueCatBridge) for revenue charts and webhooks;
+/// this class stays the source of truth for whether the app is unlocked.
 @MainActor
 @Observable
 final class SubscriptionStore {
@@ -122,13 +123,15 @@ final class SubscriptionStore {
     func purchase(_ product: Product) async -> Bool {
         lastError = nil
         do {
-            switch try await product.purchase() {
+            let result = try await product.purchase()
+            switch result {
             case .success(let verification):
                 guard case .verified(let transaction) = verification else {
                     lastError = "Apple couldn’t verify that purchase."
                     return false
                 }
                 await transaction.finish()
+                await RevenueCatBridge.record(result)
                 await refreshStatus()
                 Telemetry.track(.subscriptionStarted, ["product": product.id, "trial": transaction.offerType == .introductory])
                 return true
@@ -150,6 +153,7 @@ final class SubscriptionStore {
         lastError = nil
         do {
             try await AppStore.sync()
+            await RevenueCatBridge.syncPurchases()
             await refreshStatus()
             Telemetry.track(.purchasesRestored, ["active": isActive])
             if !isActive { lastError = "No active subscription found for this Apple ID." }

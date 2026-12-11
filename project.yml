@@ -27,6 +27,9 @@ packages:
   PostHog:
     url: https://github.com/PostHog/posthog-ios
     from: "3.0.0"
+  RevenueCat:
+    url: https://github.com/RevenueCat/purchases-ios-spm
+    from: "5.0.0"
 
 targets:
   Crumb:
@@ -44,6 +47,8 @@ targets:
         product: Sentry
       - package: PostHog
         product: PostHog
+      - package: RevenueCat
+        product: RevenueCat
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mthienel.crumblebake
@@ -91,6 +96,7 @@ targets:
         SentryDSN: $(SENTRY_DSN)
         PostHogAPIKey: $(POSTHOG_API_KEY)
         PostHogHost: $(POSTHOG_HOST)
+        RevenueCatAPIKey: $(REVENUECAT_API_KEY)
 
   CrumbTests:
     type: bundle.unit-test
