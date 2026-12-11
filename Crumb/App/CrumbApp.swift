@@ -61,36 +61,29 @@ struct RootView: View {
     }
 
     var body: some View {
+        // The system tab bar: on iOS 26 it's the floating Liquid Glass bar whose highlight slides
+        // between tabs; on 17/18 the classic bar. It also handles safe areas on every screen.
         TabView(selection: $tab) {
             TodayView(onNewOrder: newOrder, onOpenCalendar: { tab = .calendar })
+                .tabItem { AppTab.today.label }
                 .tag(AppTab.today)
-                .toolbar(.hidden, for: .tabBar)
             CalendarScreen(onNewOrder: newOrder)
+                .tabItem { AppTab.calendar.label }
                 .tag(AppTab.calendar)
-                .toolbar(.hidden, for: .tabBar)
             OrdersScreen(onNewOrder: newOrder)
+                .tabItem { AppTab.orders.label }
                 .tag(AppTab.orders)
-                .toolbar(.hidden, for: .tabBar)
             PricingScreen()
+                .tabItem { AppTab.pricing.label }
                 .tag(AppTab.pricing)
-                .toolbar(.hidden, for: .tabBar)
             MoreScreen()
+                .tabItem { AppTab.more.label }
                 .tag(AppTab.more)
-                .toolbar(.hidden, for: .tabBar)
         }
-        // Every scroll view in the tabs (pushed screens included) adds this much bottom room,
-        // via crumbScreen() / clearsTabBar(), so its last row can scroll above the tab bar.
-        .environment(\.tabBarClearance, CrumbTabBar.height)
         .safeAreaInset(edge: .top, spacing: 0) {
             if subscriptions.isReadOnly {
                 ReadOnlyBanner { showRenew = true }
             }
-        }
-        // Drawn over the tabs; each tab reserves room for it with reservesCrumbTabBar().
-        // (A safeAreaInset on the TabView doesn't reach the scroll views inside each tab,
-        // so the end of long screens like Order details was stuck behind the bar.)
-        .overlay(alignment: .bottom) {
-            CrumbTabBar(selection: $tab)
         }
         .environment(\.isReadOnly, subscriptions.isReadOnly)
         .tint(Sprinkles.accent)

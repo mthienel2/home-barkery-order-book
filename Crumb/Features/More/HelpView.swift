@@ -93,7 +93,6 @@ struct HelpView: View {
         .tint(Sprinkles.accent)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .clearsTabBar()
         .background(Sprinkles.background)
         .navigationTitle("Help & feedback")
         .onAppear { if replyTo.isEmpty { replyTo = sync.accountEmail ?? "" } }

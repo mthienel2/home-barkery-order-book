@@ -181,7 +181,6 @@ struct ProductsListView: View {
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .clearsTabBar()
         .background(Sprinkles.background)
         .navigationTitle("Products")
     }
@@ -221,7 +220,6 @@ struct CustomersView: View {
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .clearsTabBar()
         .background(Sprinkles.background)
         .navigationTitle("Customers")
     }
@@ -279,7 +277,6 @@ struct CustomerDetailView: View {
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .clearsTabBar()
         .background(Sprinkles.background)
         .navigationTitle(customer.shortName)
         .onAppear { hasBirthday = customer.birthday != nil }
@@ -329,7 +326,6 @@ struct BusinessProfileView: View {
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .clearsTabBar()
         .background(Sprinkles.background)
         .navigationTitle("Business profile")
         .onChange(of: logoItem) { _, item in
@@ -363,7 +359,6 @@ struct DepositSettingsView: View {
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .clearsTabBar()
         .background(Sprinkles.background)
         .navigationTitle("Deposits")
         .onDisappear { bakery.updatedAt = .now; bakery.needsSync = true }
@@ -394,7 +389,6 @@ struct CapacitySettingsView: View {
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .clearsTabBar()
         .background(Sprinkles.background)
         .navigationTitle("Capacity")
     }
@@ -454,7 +448,6 @@ struct BackupView: View {
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .clearsTabBar()
         .background(Sprinkles.background)
         .navigationTitle("Backup & export")
     }

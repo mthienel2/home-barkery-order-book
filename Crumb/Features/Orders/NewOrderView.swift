@@ -104,7 +104,6 @@ struct NewOrderView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .clearsTabBar()
             .crumbScreen()
             .navigationTitle(editingOrder == nil ? "New order" : "Edit order")
             .navigationBarTitleDisplayMode(.inline)
@@ -489,7 +488,6 @@ struct CustomerPicker: View {
             .searchable(text: $search)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .clearsTabBar()
             .background(Sprinkles.background)
             .font(.crumbBody)
             .navigationTitle("Customer")
@@ -548,7 +546,6 @@ struct ProductPicker: View {
             }
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .clearsTabBar()
             .background(Sprinkles.background)
             .font(.crumbBody)
             .navigationTitle("Product")
