@@ -34,4 +34,17 @@ final class PaymentRequestTests: XCTestCase {
         XCTAssertNil(request(amount: 65, handles: [:]).venmoURL)
         XCTAssertFalse(request(amount: 65, handles: [:]).hasAnyMethod)
     }
+
+    func testHandlesWithOrWithoutSymbolsOrLinks() {
+        for raw in ["sweetsbysam", "@sweetsbysam", " @sweetsbysam ", "https://venmo.com/u/sweetsbysam", "venmo.com/sweetsbysam?txn=pay"] {
+            XCTAssertEqual(PaymentHandle.bare(raw, for: .venmo), "sweetsbysam", raw)
+        }
+        for raw in ["sweetsbysam", "$sweetsbysam", "https://cash.app/$sweetsbysam", "cash.app/$sweetsbysam/20"] {
+            XCTAssertEqual(PaymentHandle.bare(raw, for: .cashApp), "sweetsbysam", raw)
+        }
+        XCTAssertEqual(PaymentHandle.display("sweetsbysam", for: .venmo), "@sweetsbysam")
+        XCTAssertEqual(PaymentHandle.display("sweetsbysam", for: .cashApp), "$sweetsbysam")
+        XCTAssertEqual(PaymentHandle.bare("sam@example.com", for: .zelle), "sam@example.com")
+        XCTAssertNil(PaymentHandle.bare("  @ ", for: .venmo))
+    }
 }

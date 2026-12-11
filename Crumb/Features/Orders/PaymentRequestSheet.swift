@@ -15,16 +15,10 @@ struct PaymentRequest {
     let bakeryName: String
     let handles: [String: String]   // Bakery.paymentHandles, keyed by PaymentMethod.title
 
-    var venmoUser: String? { cleaned(handles[PaymentMethod.venmo.title], strip: "@") }
-    var cashtag: String? { cleaned(handles[PaymentMethod.cashApp.title], strip: "$") }
-    var zelle: String? { cleaned(handles[PaymentMethod.zelle.title], strip: nil) }
+    var venmoUser: String? { PaymentHandle.bare(handles[PaymentMethod.venmo.title], for: .venmo) }
+    var cashtag: String? { PaymentHandle.bare(handles[PaymentMethod.cashApp.title], for: .cashApp) }
+    var zelle: String? { PaymentHandle.bare(handles[PaymentMethod.zelle.title], for: .zelle) }
     var hasAnyMethod: Bool { venmoUser != nil || cashtag != nil || zelle != nil }
-
-    private func cleaned(_ value: String?, strip: Character?) -> String? {
-        guard var v = value?.trimmingCharacters(in: .whitespacesAndNewlines), !v.isEmpty else { return nil }
-        if let strip, v.first == strip { v.removeFirst() }
-        return v.isEmpty ? nil : v
-    }
 
     /// "65" or "65.50" — the format both apps accept in links.
     var amountString: String {

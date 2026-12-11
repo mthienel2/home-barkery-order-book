@@ -310,12 +310,20 @@ struct BusinessProfileView: View {
             }
             Section {
                 ForEach(PaymentMethod.allCases.filter { $0 != .cash && $0 != .card && $0 != .other }) { m in
-                    TextField(m.title, text: Binding(
-                        get: { bakery.paymentHandles[m.title] ?? "" },
-                        set: { bakery.paymentHandles[m.title] = $0.isEmpty ? nil : $0 }
-                    ))
+                    LabeledContent(m.title) {
+                        TextField(m == .venmo ? "@username" : m == .cashApp ? "$cashtag" : "Phone or email", text: Binding(
+                            get: { bakery.paymentHandles[m.title] ?? "" },
+                            set: { bakery.paymentHandles[m.title] = $0.isEmpty ? nil : $0 }
+                        ))
+                        .multilineTextAlignment(.trailing)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(m == .zelle ? .emailAddress : .default)
+                    }
                 }
-            } header: { Text("Payment handles") } footer: { Text("Printed on quotes and invoices.") }
+            } header: { Text("Payment handles") } footer: {
+                Text("With or without the @ or $ is fine, and so is a pasted link. Used in payment requests and printed on quotes and invoices.")
+            }
         }
         .disabled(isReadOnly)
         .font(.crumbBody)

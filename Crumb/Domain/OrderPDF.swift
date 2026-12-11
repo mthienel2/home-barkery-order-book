@@ -149,7 +149,9 @@ enum OrderPDFRenderer {
                 _ = draw("Pay with", at: CGPoint(x: left, y: y), font: font("Nunito-Bold", 11), color: muted)
                 y += 16
                 for (app, handle) in doc.paymentHandles.sorted(by: { $0.key < $1.key }) {
-                    y += draw("\(app): \(handle)", at: CGPoint(x: left, y: y), font: font("Nunito-Bold", 12), color: ink) + 4
+                    let method = PaymentMethod.allCases.first { $0.title == app }
+                    guard let shown = method.flatMap({ PaymentHandle.display(handle, for: $0) }) ?? (handle.isEmpty ? nil : handle) else { continue }
+                    y += draw("\(app): \(shown)", at: CGPoint(x: left, y: y), font: font("Nunito-Bold", 12), color: ink) + 4
                 }
             }
 
