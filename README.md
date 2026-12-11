@@ -81,3 +81,10 @@ to RevenueCat (`purchasesAreCompletedBy: .myApp`) and logs in with the same anon
 that Sentry and PostHog use. Paste the public Apple SDK key (`appl_…`) into `REVENUECAT_API_KEY`
 in `Config/Crumb.xcconfig`; with it empty, RevenueCat stays off. RevenueCat needs an App Store Connect In-App Purchase
 key (.p8) in its dashboard, or StoreKit 2 purchases won't show up there.
+
+## Shipping a TestFlight build
+
+`./scripts/ship.sh` pulls `main`, runs `xcodegen generate`, archives a Release build and uploads it
+to App Store Connect with the Apple account signed into Xcode (Settings → Accounts). Bump
+`CURRENT_PROJECT_VERSION` in `project.yml` before each upload; Apple rejects a build number it has
+already seen.
