@@ -15,7 +15,7 @@ final class PaymentRequestTests: XCTestCase {
         XCTAssertEqual(c.path, "/sweets-by-sam")
         XCTAssertEqual(c.queryItems?.first { $0.name == "txn" }?.value, "pay")
         XCTAssertEqual(c.queryItems?.first { $0.name == "amount" }?.value, "65")
-        XCTAssertTrue(c.queryItems?.first { $0.name == "note" }?.value?.hasPrefix("Deposit for 8″ two-layer vanilla") ?? false)
+        XCTAssertEqual(c.queryItems?.first { $0.name == "note" }?.value, "Deposit")
     }
 
     func testCashAppLinkAndCents() {

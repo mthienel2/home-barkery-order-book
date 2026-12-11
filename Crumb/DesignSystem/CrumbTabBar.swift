@@ -17,6 +17,9 @@ enum AppTab: String, CaseIterable, Identifiable {
 
 /// Text-only tab bar with a small accent dot over the active tab (Sprinkles mockups).
 struct CrumbTabBar: View {
+    /// Height above the home indicator: 8 pt top padding + 48 pt buttons.
+    static let height: CGFloat = 56
+
     @Binding var selection: AppTab
 
     var body: some View {
@@ -49,5 +52,13 @@ struct CrumbTabBar: View {
                 .overlay(alignment: .top) { CrumbDivider() }
                 .ignoresSafeArea(edges: .bottom)
         )
+    }
+}
+
+extension View {
+    /// Leaves room at the bottom for CrumbTabBar so every screen in a tab, pushed ones included,
+    /// can scroll its last row clear of the bar.
+    func reservesCrumbTabBar() -> some View {
+        safeAreaPadding(.bottom, CrumbTabBar.height)
     }
 }

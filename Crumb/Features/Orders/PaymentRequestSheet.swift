@@ -35,11 +35,6 @@ struct PaymentRequest {
 
     var label: String { kind == .deposit ? "deposit" : "balance" }
 
-    var note: String {
-        let day = pickup.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
-        return "\(label.capitalized) for \(orderTitle.isEmpty ? "your order" : orderTitle) (\(day))"
-    }
-
     /// Opens Venmo's pay screen with recipient, amount and note filled in.
     var venmoURL: URL? {
         guard let venmoUser, var c = URLComponents(string: "https://venmo.com/") else { return nil }
@@ -47,7 +42,8 @@ struct PaymentRequest {
         c.queryItems = [
             URLQueryItem(name: "txn", value: "pay"),
             URLQueryItem(name: "amount", value: amountString),
-            URLQueryItem(name: "note", value: note),
+            // One word keeps the link short and free of %20s; the message itself says what it's for.
+            URLQueryItem(name: "note", value: label.capitalized),
         ]
         return c.url
     }
@@ -63,14 +59,15 @@ struct PaymentRequest {
     var message: String {
         var lines: [String] = []
         let hello = customerFirstName.isEmpty ? "Hi!" : "Hi \(customerFirstName)!"
-        lines.append("\(hello) Here’s the \(label) for your \(orderTitle.isEmpty ? "order" : orderTitle): \(Money.format(amount, cents: true)).")
+        let day = pickup.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        lines.append("\(hello) The \(label) for your order on \(day) is \(Money.format(amount, cents: true)).")
         var methods: [String] = []
-        if let venmoURL { methods.append("Venmo (amount filled in): \(venmoURL.absoluteString)") }
-        if let cashAppURL { methods.append("Cash App: \(cashAppURL.absoluteString)") }
+        if let venmoURL { methods.append("Pay with Venmo:\n\(venmoURL.absoluteString)") }
+        if let cashAppURL { methods.append("Pay with Cash App:\n\(cashAppURL.absoluteString)") }
         if let zelle { methods.append("Zelle: \(zelle)") }
-        if !methods.isEmpty {
+        for method in methods {
             lines.append("")
-            lines.append(contentsOf: methods)
+            lines.append(method)
         }
         lines.append("")
         lines.append(bakeryName.isEmpty ? "Thank you!" : "Thank you! – \(bakeryName)")

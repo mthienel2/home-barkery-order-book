@@ -64,25 +64,33 @@ struct RootView: View {
             TodayView(onNewOrder: newOrder, onOpenCalendar: { tab = .calendar })
                 .tag(AppTab.today)
                 .toolbar(.hidden, for: .tabBar)
+                .reservesCrumbTabBar()
             CalendarScreen(onNewOrder: newOrder)
                 .tag(AppTab.calendar)
                 .toolbar(.hidden, for: .tabBar)
+                .reservesCrumbTabBar()
             OrdersScreen(onNewOrder: newOrder)
                 .tag(AppTab.orders)
                 .toolbar(.hidden, for: .tabBar)
+                .reservesCrumbTabBar()
             PricingScreen()
                 .tag(AppTab.pricing)
                 .toolbar(.hidden, for: .tabBar)
+                .reservesCrumbTabBar()
             MoreScreen()
                 .tag(AppTab.more)
                 .toolbar(.hidden, for: .tabBar)
+                .reservesCrumbTabBar()
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if subscriptions.isReadOnly {
                 ReadOnlyBanner { showRenew = true }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // Drawn over the tabs; each tab reserves room for it with reservesCrumbTabBar().
+        // (A safeAreaInset on the TabView doesn't reach the scroll views inside each tab,
+        // so the end of long screens like Order details was stuck behind the bar.)
+        .overlay(alignment: .bottom) {
             CrumbTabBar(selection: $tab)
         }
         .environment(\.isReadOnly, subscriptions.isReadOnly)
