@@ -258,6 +258,24 @@ struct MissingHint: View {
     }
 }
 
+/// Plain-language explanations for form fields, shown in a section footer:
+/// **Term** what it means. Keeps forms readable for someone pricing for the first time.
+struct FieldHints: View {
+    let items: [(term: String, meaning: String)]
+    init(_ items: [(String, String)]) { self.items = items.map { (term: $0.0, meaning: $0.1) } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(items, id: \.term) { item in
+                (Text(item.term).fontWeight(.bold) + Text("  ") + Text(item.meaning))
+                    .font(.crumbLabel)
+                    .foregroundStyle(Sprinkles.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 struct FieldLabel: View {
     let text: String
     var body: some View {

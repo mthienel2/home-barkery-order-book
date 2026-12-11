@@ -252,7 +252,13 @@ struct RatesSheet: View {
                     DecimalField(title: "Overhead per order", prefix: "$", value: $bakery.overheadPerOrder)
                     DecimalField(title: "Round prices to", prefix: "$", value: $bakery.roundingStep)
                 } footer: {
-                    Text("Price = (ingredients + packaging + overhead + hours × rate) × (1 + margin), rounded to your step.")
+                    FieldHints([
+                        ("Hourly rate", "What you pay yourself for each hands-on hour."),
+                        ("Target margin", "Profit on top of all your costs, for the business: new pans, slow weeks, growth."),
+                        ("Overhead per order", "A flat amount for the hidden costs: oven power, card fees, gas for deliveries, wear on tools."),
+                        ("Round prices to", "Keeps prices tidy. With $5, $73 becomes $75."),
+                        ("How it adds up", "(ingredients + packaging + overhead + hours × rate) + margin, then rounded."),
+                    ])
                 }
             }
             .disabled(isReadOnly)
@@ -306,14 +312,20 @@ struct ProductEditor: View {
                         if isNew && template.name.trimmingCharacters(in: .whitespaces).isEmpty {
                             MissingHint("Name your product to add it.")
                         }
-                        Text(template.recipe == nil ? "Link a recipe to cost ingredients from your library." : "Ingredient cost comes from the recipe, times the batches for each size.")
+                        FieldHints([
+                            ("Type", "Decides what the order form asks for, like servings or a filling."),
+                            ("Recipe", template.recipe == nil
+                                ? "Optional. Link one from Pricing › Recipes and the ingredient cost follows your real prices. Or just type what one batch costs below."
+                                : "Ingredient cost comes from this recipe, times the recipe batches for each size."),
+                            ("Packaging", "Box, cake board, bag, ribbon: what goes out with each order."),
+                        ])
                     }
                 }
                 Section {
                     ForEach($template.sizeOptions) { $size in
                         VStack(alignment: .leading) {
                             HStack {
-                                TextField("Size name", text: $size.name).font(.crumbBodyBold)
+                                TextField("Size name (e.g. 8″ round, Dozen, Loaf)", text: $size.name).font(.crumbBodyBold)
                                 if template.sizeOptions.count > 1 {
                                     Button(role: .destructive) {
                                         let id = size.id
@@ -328,8 +340,8 @@ struct ProductEditor: View {
                             if template.showsServings {
                                 Stepper("Serves \(size.servings)", value: $size.servings, in: 1...300)
                             }
-                            DecimalField(title: "Batches", value: $size.batchMultiplier)
-                            DecimalField(title: "Labor hours", suffix: "h", value: $size.laborHours)
+                            DecimalField(title: "Recipe batches", suffix: "×", value: $size.batchMultiplier)
+                            DecimalField(title: "Hands-on hours", suffix: "h", value: $size.laborHours)
                             DecimalField(title: "Capacity units", value: $size.capacityUnits)
                         }
                     }
@@ -338,9 +350,14 @@ struct ProductEditor: View {
                         template.sizeOptions.append(SizeOption(name: "New size", servings: 12, batchMultiplier: 1, laborHours: template.baseLaborHours))
                     }
                 } header: { Text("Sizes") } footer: {
-                    Text("Batches scale ingredient cost: an 8″ layer is 1.0, a 10″ layer is about 1.56 (by pan area).")
+                    FieldHints([
+                        ("Sizes", "Each way you sell this, like 6″ and 8″, or a dozen. Most products need just one. For several of the same thing, use the quantity on the order instead."),
+                        ("Recipe batches", "How many times you make the recipe (or the ingredients above) for this size. If one batch makes an 8″ layer, an 8″ two-layer cake is 2."),
+                        ("Hands-on hours", "Your working time for this size, not rising or baking. Decorating is added by the design level."),
+                        ("Capacity units", "How much of your day it takes, for the limits in Settings › Capacity. A regular cake is 1, a two-tier 2, a dozen cookies 0.5. Leave it at 1 if you don’t use limits."),
+                    ])
                 }
-                Section("Design levels") {
+                Section {
                     ForEach($template.designLevels) { $level in
                         HStack {
                             TextField("Level", text: $level.name)
@@ -360,12 +377,18 @@ struct ProductEditor: View {
                     Button("Add design level") {
                         template.designLevels.append(DesignLevelOption(name: "New level", example: "", extraHours: 0))
                     }
+                } header: { Text("Design levels") } footer: {
+                    FieldHints([
+                        ("Design levels", "How fancy the decorating is. Each adds extra hours, charged at your hourly rate, and you pick one on each order. Keep one level at +0 h for plain orders."),
+                    ])
                 }
-                Section("Flavors") {
-                    TextField("Comma-separated", text: Binding(
+                Section {
+                    TextField("e.g. Vanilla, Chocolate, Lemon", text: Binding(
                         get: { template.flavorOptions.joined(separator: ", ") },
                         set: { template.flavorOptions = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
                     ))
+                } header: { Text("Flavors") } footer: {
+                    FieldHints([("Flavors", "Separate with commas. They show up as quick picks when you take an order.")])
                 }
             }
             .disabled(isReadOnly)
