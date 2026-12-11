@@ -12,6 +12,7 @@ struct PricingScreen: View {
     @Environment(\.isReadOnly) private var isReadOnly
     @State private var showRates = false
     @State private var section: PricingSection = .products
+    @State private var pendingDelete: ProductTemplate?
 
     var body: some View {
         NavigationStack {
@@ -30,6 +31,13 @@ struct PricingScreen: View {
                             ForEach(templates) { t in
                                 NavigationLink(value: t) { ProductPriceRow(template: t, bakery: bakeries.first) }
                                     .buttonStyle(.plain)
+                                    .contextMenu {
+                                        if !isReadOnly {
+                                            Button("Delete product", systemImage: "trash", role: .destructive) {
+                                                pendingDelete = t
+                                            }
+                                        }
+                                    }
                             }
                             Button("+ Add product", action: addProduct)
                                 .buttonStyle(SecondaryButtonStyle())
@@ -50,6 +58,18 @@ struct PricingScreen: View {
             .crumbScreen()
             .navigationDestination(for: ProductTemplate.self) { ProductPricingView(template: $0) }
             .toolbar(.hidden, for: .navigationBar)
+            .confirmationDialog(
+                "Delete \(pendingDelete?.name ?? "product")?",
+                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Delete product", role: .destructive) {
+                    if let t = pendingDelete { ProductTemplate.delete(t, in: context) }
+                    pendingDelete = nil
+                }
+            } message: {
+                Text("Orders you already took for it keep their details and price.")
+            }
             .sheet(isPresented: $showRates) {
                 if let bakery = bakeries.first { RatesSheet(bakery: bakery).presentationDetents([.medium, .large]) }
             }
@@ -105,6 +125,8 @@ struct ProductPricingView: View {
     @State private var sizeID: UUID?
     @State private var levelName = ""
     @State private var showEditor = false
+    @State private var confirmDelete = false
+    @Environment(\.dismiss) private var dismiss
 
     private var size: SizeOption? { template.sizeOptions.first { $0.id == sizeID } ?? template.sizeOptions.first }
     private var level: DesignLevelOption? { template.designLevels.first { $0.name == levelName } ?? template.designLevels.first }
@@ -135,6 +157,12 @@ struct ProductPricingView: View {
                 Button("Edit product") { showEditor = true }
                     .buttonStyle(SecondaryButtonStyle())
                     .disabled(isReadOnly)
+                Button("Delete product", role: .destructive) { confirmDelete = true }
+                    .font(.crumbBodyBold)
+                    .foregroundStyle(Sprinkles.dueFG)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
+                    .disabled(isReadOnly)
             }
             .padding(20)
             .frame(maxWidth: 640)
@@ -145,6 +173,14 @@ struct ProductPricingView: View {
         .toolbarBackground(Sprinkles.background, for: .navigationBar)
         .onAppear { if levelName.isEmpty { levelName = template.designLevels.dropFirst().first?.name ?? template.designLevels.first?.name ?? "" } }
         .sheet(isPresented: $showEditor) { ProductEditor(template: template) }
+        .confirmationDialog("Delete \(template.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete product", role: .destructive) {
+                dismiss()
+                ProductTemplate.delete(template, in: context)
+            }
+        } message: {
+            Text("Orders you already took for it keep their details and price.")
+        }
     }
 
     private func breakdownCard(_ b: PricingEngine.Breakdown) -> some View {
@@ -314,5 +350,15 @@ struct PercentField: View {
                 .font(.crumbBodyBold)
             Text("%")
         }
+    }
+}
+
+extension ProductTemplate {
+    /// Removes the product here and, on the next sync, from Supabase. Orders keep their own copy of
+    /// size, flavor and price; the server just clears their link to the product.
+    static func delete(_ template: ProductTemplate, in context: ModelContext) {
+        context.insert(PendingDeletion(table: "products", rowID: template.id))
+        context.delete(template)
+        try? context.save()
     }
 }
