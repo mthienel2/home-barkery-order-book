@@ -80,7 +80,7 @@ struct NewOrderView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     customerSection
                     productSection
-                    if let template, !template.designLevels.isEmpty {
+                    if let template, template.designLevels.count > 1 {
                         VStack(alignment: .leading, spacing: 8) {
                             FieldLabel(text: "Design level")
                             PillSegmented(options: template.designLevels.map(\.name), selection: $designLevelName) { $0 }
@@ -160,14 +160,14 @@ struct NewOrderView: View {
 
     private var productSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            FieldLabel(text: template?.category == "cookies" ? "Cookies" : "Cake")
+            FieldLabel(text: template?.orderLabel ?? "What they’re ordering")
             Button { showProductPicker = true } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(size?.name ?? template?.name ?? "Pick a product")
                             .font(.crumbBodyBold)
                             .foregroundStyle(template == nil ? Sprinkles.muted : Sprinkles.ink)
-                        if let size { Text("Serves \(size.servings)").font(.crumbLabel).foregroundStyle(Sprinkles.muted) }
+                        if let size, template?.showsServings ?? true { Text("Serves \(size.servings)").font(.crumbLabel).foregroundStyle(Sprinkles.muted) }
                     }
                     Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(Sprinkles.muted)
@@ -183,13 +183,15 @@ struct NewOrderView: View {
                     }
                 }
             }
-            CrumbTextField(placeholder: "Filling (optional)", text: $filling)
+            if template?.hasFillings ?? true {
+                CrumbTextField(placeholder: "Filling (optional)", text: $filling)
+            }
         }
     }
 
     private var pickupSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            FieldLabel(text: "Pickup")
+            FieldLabel(text: "Pickup or delivery")
             PillSegmented(options: Fulfillment.allCases, selection: $fulfillment) { $0 == .pickup ? "Pickup" : "Delivery" }
             DatePicker("Date and time", selection: $pickupDate, displayedComponents: [.date, .hourAndMinute])
                 .font(.crumbBodyBold)
@@ -369,9 +371,9 @@ struct NewOrderView: View {
         order.pickupAt = pickupDate
         order.title = [size?.name ?? template?.name, flavor.isEmpty ? nil : flavor.lowercased()]
             .compactMap { $0 }.joined(separator: " ")
-        order.servings = size?.servings
+        order.servings = (template?.showsServings ?? true) ? size?.servings : nil
         order.flavors = flavor
-        order.fillings = filling
+        order.fillings = (template?.hasFillings ?? true) ? filling : ""
         order.designNotes = designNotes
         order.internalNotes = internalNotes
         order.fulfillment = fulfillment
@@ -534,7 +536,7 @@ struct ProductPicker: View {
                             row(t, nil, title: t.name, detail: nil)
                         }
                         ForEach(t.sizeOptions) { s in
-                            row(t, s, title: s.name, detail: "Serves \(s.servings)")
+                            row(t, s, title: s.name, detail: t.showsServings ? "Serves \(s.servings)" : nil)
                         }
                     }
                 }
@@ -559,4 +561,23 @@ struct ProductPicker: View {
             }
         }
     }
+}
+
+
+extension ProductTemplate {
+    /// Section heading on the new-order screen, so a loaf isn't filed under "Cake".
+    var orderLabel: String {
+        switch category {
+        case "cake": "Cake"
+        case "cookies": "Cookies"
+        case "cupcakes": "Cupcakes"
+        case "bread": "Bread"
+        case "boxes": "Dessert box"
+        default: "What they’re ordering"
+        }
+    }
+    /// "Serves 12" makes sense for a cake, not for "1 loaf" or "Dozen".
+    var showsServings: Bool { ["cake", "cupcakes", "boxes"].contains(category) }
+    /// Only cakes and cupcakes get a filling.
+    var hasFillings: Bool { ["cake", "cupcakes"].contains(category) }
 }
