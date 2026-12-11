@@ -170,7 +170,7 @@ final class SubscriptionStore {
         let isAnnual = (product?.id ?? Self.annualID) == Self.annualID
         let per = isAnnual ? "a year" : "a month"
         let trialDays = product == nil ? (isAnnual ? 7 : nil) : trialLengthDays(product)
-        let cancel = "Cancel anytime in Settings › Apple ID › Subscriptions at least a day before it renews and you won’t be charged."
+        let cancel = "Cancel anytime in your iPhone’s Settings app › your name › Subscriptions at least a day before it renews and you won’t be charged."
         if isEligibleForTrial, let trialDays, trialDays > 0 {
             let first = Calendar.current.date(byAdding: .day, value: trialDays, to: now) ?? now
             return "\(trialDays) days free, then \(price) \(per) starting \(first.formatted(date: .long, time: .omitted)). Renews automatically until you cancel. \(cancel)"

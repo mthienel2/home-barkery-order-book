@@ -37,7 +37,7 @@ struct AccountView: View {
                 Button("Delete account", role: .destructive) { confirmDelete = true }
                     .disabled(working)
             } footer: {
-                Text("Deletes your bakery, orders, customers, photos and backup for good. Your Apple subscription is separate: cancel it in Settings › Apple ID › Subscriptions.")
+                Text("Deletes your bakery, orders, customers, photos and backup for good. Your Apple subscription is separate: cancel it in your iPhone’s Settings app › your name › Subscriptions.")
             }
         }
         .font(.crumbBody)
