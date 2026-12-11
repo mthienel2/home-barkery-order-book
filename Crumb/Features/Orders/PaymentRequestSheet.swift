@@ -155,6 +155,7 @@ struct PaymentRequestSheet: View {
                         Button {
                             UIPasteboard.general.string = message
                             copied = true
+                            Telemetry.track(.paymentRequestSent, ["via": "copy"])
                         } label: {
                             Text(copied ? "Copied" : "Copy message")
                         }
@@ -172,7 +173,10 @@ struct PaymentRequestSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
             }
             .sheet(isPresented: $showComposer) {
-                MessageComposer(recipients: phone.isEmpty ? [] : [phone], messageBody: message) { showComposer = false }
+                MessageComposer(recipients: phone.isEmpty ? [] : [phone], messageBody: message) { sent in
+                    showComposer = false
+                    if sent { Telemetry.track(.paymentRequestSent, ["via": "messages", "venmo": request.venmoURL != nil, "cash_app": request.cashAppURL != nil]) }
+                }
                     .ignoresSafeArea()
             }
         }
@@ -199,7 +203,7 @@ struct AnyButtonStyle: ButtonStyle {
 struct MessageComposer: UIViewControllerRepresentable {
     let recipients: [String]
     let messageBody: String
-    var onFinish: () -> Void
+    var onFinish: (_ sent: Bool) -> Void
 
     func makeUIViewController(context: Context) -> MFMessageComposeViewController {
         let vc = MFMessageComposeViewController()
@@ -214,11 +218,11 @@ struct MessageComposer: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
 
     final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate {
-        let onFinish: () -> Void
-        init(onFinish: @escaping () -> Void) { self.onFinish = onFinish }
+        let onFinish: (Bool) -> Void
+        init(onFinish: @escaping (Bool) -> Void) { self.onFinish = onFinish }
 
         func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
-            onFinish()
+            onFinish(result == .sent)
         }
     }
 }

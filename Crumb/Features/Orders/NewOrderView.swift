@@ -362,6 +362,8 @@ struct NewOrderView: View {
         } else {
             order = Order(customer: customer, status: .quoted, pickupAt: pickupDate)
             context.insert(order)
+            Telemetry.track(.orderCreated, ["duplicate": { if case .duplicate = mode { return true } else { return false } }(),
+                                            "suggested_price": !overridePrice, "photos": photoData.count])
         }
         order.customer = customer
         order.pickupAt = pickupDate

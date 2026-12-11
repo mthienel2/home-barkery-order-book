@@ -86,6 +86,7 @@ final class SyncService {
             status = .synced(.now)
         } catch {
             status = .offline(error.localizedDescription)
+            if !(error is URLError) { Telemetry.record(error, context: "sync") }
         }
     }
 
@@ -374,6 +375,7 @@ final class SyncService {
         guard let client, let user = try? await client.auth.session.user else { return }
         isSignedInWithApple = !user.isAnonymous
         accountEmail = user.email
+        Telemetry.identify(userID: user.id, signedInWithApple: isSignedInWithApple)
     }
 
     enum LinkResult { case linked, existingAccount }
@@ -392,6 +394,7 @@ final class SyncService {
         )
         if let error = response.error { throw SyncError.server(error) }
         await refreshAccount()
+        Telemetry.track(.signedInWithApple, ["had_existing_bakery": response.result == "existing"])
         if response.result == "existing" { return .existingAccount }
         anonymousSession = nil
         await syncNow()
@@ -433,6 +436,7 @@ final class SyncService {
         let row = FeedbackRecord(message: message, reply_to: replyTo, app_version: AppInfo.version,
                                  device: AppInfo.deviceModel, os_version: AppInfo.osVersion)
         try await client.from("feedback").insert(row, returning: .minimal).execute()
+        Telemetry.track(.feedbackSent, ["wants_reply": replyTo != nil])
     }
 
     /// Deletes the bakery, its photos and the account on the server, then clears this device.
@@ -441,6 +445,7 @@ final class SyncService {
         let response: ClaimResponse = try await client.functions.invoke("delete-account")
         if let error = response.error { throw SyncError.server(error) }
         try? await client.auth.signOut()
+        Telemetry.reset()
         wipeLocalData(in: container.mainContext)
         isSignedInWithApple = false
         accountEmail = nil

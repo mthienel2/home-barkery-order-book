@@ -8,6 +8,7 @@ struct CrumbApp: App {
     @State private var subscriptions = SubscriptionStore()
 
     init() {
+        Telemetry.start()
         do {
             container = try ModelContainer(for: Schema(CrumbSchema.models))
         } catch {

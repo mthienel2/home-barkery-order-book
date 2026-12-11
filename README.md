@@ -23,6 +23,15 @@ open Crumb.xcodeproj
 
 `Config/Crumb.xcconfig` holds the Supabase URL and publishable key (safe to ship; row-level security protects the data). Put overrides for another project in `Config/Secrets.xcconfig` (gitignored).
 
+## Crash reports & analytics
+
+- **Sentry** (`max-thienel/crumblebake-ios`): DSN is in `Config/Crumb.xcconfig`. Errors, app hangs and 20% performance traces; no IPs, no Session Replay.
+  Readable stack traces need debug symbols: `brew install getsentry/tools/sentry-cli`, create an auth token at
+  sentry.io › Settings › Auth Tokens (scope `project:releases`, `project:write`), and put `SENTRY_AUTH_TOKEN = …` in `Config/Secrets.xcconfig`.
+  Archives then upload dSYMs automatically (the "Upload debug symbols to Sentry" build phase skips quietly otherwise).
+- **PostHog**: `POSTHOG_API_KEY` in `Config/Crumb.xcconfig`. Events are listed in `Crumb/App/Telemetry.swift` (onboarding funnel,
+  paywall, subscription, orders, payment requests). Users are identified by their anonymous Supabase id only.
+
 ## Website (crumblebake.com)
 
 `site/` is a static site: home, `/support/` and `/privacy/`. Host it with Cloudflare Pages:

@@ -37,6 +37,18 @@ struct OnboardingView: View {
             }
             .crumbScreen()
             .animation(.snappy(duration: 0.25), value: step)
+            .onAppear { Telemetry.track(.onboardingStepViewed, ["step": "\(step)", "index": step.rawValue]) }
+            .onChange(of: step) { _, new in
+                Telemetry.track(.onboardingStepViewed, ["step": "\(new)", "index": new.rawValue])
+                if new == .reveal {
+                    Telemetry.track(.pricingRevealViewed, [
+                        "item": model.priceItem.rawValue,
+                        "undercharging": model.isUndercharging,
+                        "current_wage": NSDecimalNumber(decimal: model.currentWage ?? 0).doubleValue,
+                        "suggested_wage": NSDecimalNumber(decimal: model.suggestedWage).doubleValue,
+                    ])
+                }
+            }
         }
     }
 
@@ -137,6 +149,15 @@ struct OnboardingView: View {
         if !applied {
             model.apply(context: context)
             applied = true
+            Telemetry.track(.onboardingCompleted, [
+                "bake_types": model.bakeTypes.map(\.rawValue).sorted(),
+                "tracking": model.tracking.map(\.rawValue).sorted(),
+                "pains": model.pains.map(\.rawValue).sorted(),
+                "volume": model.volume?.rawValue ?? "skipped",
+                "goal": model.goal?.rawValue ?? "skipped",
+                "used_suggested_price": model.useSuggestedPrice,
+                "payment_apps": model.payments.map(\.rawValue).sorted(),
+            ])
         }
         step = .ready
     }

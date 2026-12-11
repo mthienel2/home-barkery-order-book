@@ -2,4 +2,9 @@
 // To point a local build at another project, put overrides in Config/Secrets.xcconfig (gitignored).
 SUPABASE_URL = https:/$()/aoxabllbrpnstrrnnmwk.supabase.co
 SUPABASE_PUBLISHABLE_KEY = sb_publishable_jRkXjJMxD4LzvjsffjtFOg_bXOVINjD
+// Sentry crash reports + PostHog analytics. Client keys are public by design.
+SENTRY_DSN = https:/$()/531c92c8af2c29447d320381060001f1@o4512051308527616.ingest.us.sentry.io/4512583999946752
+POSTHOG_API_KEY =
+POSTHOG_HOST = https:/$()/us.i.posthog.com
+// SENTRY_AUTH_TOKEN (for uploading debug symbols on archive) goes in Secrets.xcconfig, never here.
 #include? "Secrets.xcconfig"

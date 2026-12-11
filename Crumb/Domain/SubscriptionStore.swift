@@ -130,6 +130,7 @@ final class SubscriptionStore {
                 }
                 await transaction.finish()
                 await refreshStatus()
+                Telemetry.track(.subscriptionStarted, ["product": product.id, "trial": transaction.offerType == .introductory])
                 return true
             case .pending:
                 lastError = "Your purchase is waiting for approval."
@@ -150,6 +151,7 @@ final class SubscriptionStore {
         do {
             try await AppStore.sync()
             await refreshStatus()
+            Telemetry.track(.purchasesRestored, ["active": isActive])
             if !isActive { lastError = "No active subscription found for this Apple ID." }
         } catch {
             lastError = error.localizedDescription

@@ -25,6 +25,7 @@ struct OrderDetailView: View {
                 header
                 StatusProgress(status: order.status) { newStatus in
                     order.status = newStatus
+                    Telemetry.track(.orderStatusChanged, ["status": newStatus.rawValue])
                     save()
                 }
                 .disabled(isReadOnly)
@@ -186,6 +187,7 @@ struct OrderDetailView: View {
         if let kind = requestKind, bakeries.first != nil {
             Button {
                 requestSheet = kind
+                Telemetry.track(.paymentRequestOpened, ["kind": kind == .deposit ? "deposit" : "balance"])
             } label: {
                 Label("Request \(kind == .deposit ? "deposit" : "balance") · \(Money.format(kind == .deposit ? order.depositDue : order.balanceDue, cents: true))",
                       systemImage: "paperplane.fill")
@@ -381,6 +383,7 @@ struct RecordPaymentSheet: View {
         order.touch()
         try? context.save()
         ReminderScheduler.reschedule(for: order, bakery: bakeries.first)
+        Telemetry.track(.paymentRecorded, ["kind": kind.rawValue, "method": method.rawValue])
         dismiss()
     }
 }

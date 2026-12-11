@@ -77,6 +77,7 @@ struct PaywallView: View {
         .crumbScreen()
         .interactiveDismissDisabled(!canClose)
         .task { if store.products.isEmpty { await store.loadProducts() } }
+        .onAppear { Telemetry.track(.paywallViewed, ["can_close": canClose, "personalized": PaywallPersonal.saved != nil]) }
     }
 
     private var buttonTitle: String {
