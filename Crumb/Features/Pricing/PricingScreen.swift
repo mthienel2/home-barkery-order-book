@@ -102,8 +102,8 @@ private struct ProductPriceRow: View {
     let bakery: Bakery?
 
     var body: some View {
-        let size = template.sizeOptions.first
-        let breakdown = bakery.map { PricingEngine.price(template.pricingInput(size: size, designLevel: template.designLevels.first, bakery: $0)) }
+        let size = template.orderedSizes.first
+        let breakdown = bakery.map { PricingEngine.price(template.pricingInput(size: size, designLevel: template.orderedDesignLevels.first, bakery: $0)) }
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(template.name).font(.crumbBodyBold)
@@ -137,8 +137,8 @@ struct ProductPricingView: View {
     @State private var confirmDelete = false
     @Environment(\.dismiss) private var dismiss
 
-    private var size: SizeOption? { template.sizeOptions.first { $0.id == sizeID } ?? template.sizeOptions.first }
-    private var level: DesignLevelOption? { template.designLevels.first { $0.name == levelName } ?? template.designLevels.first }
+    private var size: SizeOption? { template.sizeOptions.first { $0.id == sizeID } ?? template.orderedSizes.first }
+    private var level: DesignLevelOption? { template.designLevels.first { $0.name == levelName } ?? template.orderedDesignLevels.first }
 
     var body: some View {
         ScrollView {
@@ -149,14 +149,20 @@ struct ProductPricingView: View {
                 }
                 if template.sizeOptions.count > 1 {
                     FlowLayout(spacing: 8) {
-                        ForEach(template.sizeOptions) { s in
+                        ForEach(template.orderedSizes) { s in
                             Chip(title: s.name, isSelected: s.id == size?.id) { sizeID = s.id }
                         }
                     }
                 }
-                if !template.designLevels.isEmpty {
+                if template.designLevels.count > 1 {
                     FieldLabel(text: "Design level")
-                    PillSegmented(options: template.designLevels.map(\.name), selection: $levelName) { $0 }
+                    PillSegmented(options: template.orderedDesignLevels.map(\.name), selection: $levelName) { $0 }
+                    if let level {
+                        let extra = level.extraHours > 0 ? "Adds \(level.extraHours.formatted()) h of decorating" : "No extra decorating time"
+                        Text("\(level.example.isEmpty ? "" : level.example + ". ")\(extra). Change levels in Edit product.")
+                            .font(.crumbLabel)
+                            .foregroundStyle(Sprinkles.muted)
+                    }
                 }
                 if let bakery = bakeries.first {
                     let b = PricingEngine.price(template.pricingInput(size: size, designLevel: level, bakery: bakery))
@@ -168,7 +174,7 @@ struct ProductPricingView: View {
                     .disabled(isReadOnly)
                 Button("Delete product", role: .destructive) { confirmDelete = true }
                     .font(.crumbBodyBold)
-                    .foregroundStyle(Sprinkles.dueFG)
+                    .foregroundStyle(Sprinkles.danger)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
                     .disabled(isReadOnly)
@@ -180,7 +186,7 @@ struct ProductPricingView: View {
         .crumbScreen()
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Sprinkles.background, for: .navigationBar)
-        .onAppear { if levelName.isEmpty { levelName = template.designLevels.dropFirst().first?.name ?? template.designLevels.first?.name ?? "" } }
+        .onAppear { if levelName.isEmpty { levelName = template.orderedDesignLevels.first?.name ?? "" } }
         .sheet(isPresented: $showEditor) { ProductEditor(template: template) }
         .alert("Delete \(template.name)?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
@@ -213,10 +219,14 @@ struct ProductPricingView: View {
                 Text(Money.format(b.price)).font(.bigNumber(40))
             }
             Spacer()
-            if let wage = b.effectiveHourly {
+            if b.laborHours > 0 {
+                // Their rate, with the margin shown as profit on top (not folded into wages).
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text("You earn").font(.crumbLabel)
-                    Text("\(Money.format(wage))/hr").font(.bigNumber(28))
+                    Text("Pays you").font(.crumbLabel)
+                    Text("\(Money.format(b.hourlyRate))/hr").font(.bigNumber(28))
+                    if b.price - b.cost > 0 {
+                        Text("+ \(Money.format(b.price - b.cost)) profit").font(.crumbLabelBold)
+                    }
                 }
             }
         }
@@ -309,7 +319,7 @@ struct ProductEditor: View {
                                         let id = size.id
                                         template.sizeOptions.removeAll { $0.id == id }
                                     } label: {
-                                        Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.dueFG)
+                                        Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.danger)
                                     }
                                     .buttonStyle(.borderless)
                                     .accessibilityLabel("Remove \(size.name)")
@@ -340,7 +350,7 @@ struct ProductEditor: View {
                                     let id = level.id
                                     template.designLevels.removeAll { $0.id == id }
                                 } label: {
-                                    Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.dueFG)
+                                    Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.danger)
                                 }
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel("Remove \(level.name)")
@@ -393,6 +403,16 @@ struct ProductEditor: View {
 }
 
 extension ProductTemplate {
+    /// Design levels cheapest first (Simple → Detailed → Elaborate). SwiftData doesn't keep the
+    /// order of arrays like these, so screens sort instead of trusting the stored order.
+    var orderedDesignLevels: [DesignLevelOption] {
+        designLevels.sorted { ($0.extraHours, $0.name) < ($1.extraHours, $1.name) }
+    }
+    /// Sizes smallest first, for the same reason.
+    var orderedSizes: [SizeOption] {
+        sizeOptions.sorted { ($0.batchMultiplier, $0.laborHours, $0.name) < ($1.batchMultiplier, $1.laborHours, $1.name) }
+    }
+
     /// Product types the editor offers; they decide the order form's heading, servings and filling.
     static let categories: [(id: String, title: String)] = [
         ("cake", "Cake"), ("cupcakes", "Cupcakes"), ("cookies", "Cookies"),

@@ -321,7 +321,7 @@ private struct RecipeItemRow: View {
                 Spacer()
                 Text(item.isConvertible ? Money.format(item.cost, cents: true) : "—").font(.crumbBodyBold)
                 Button(action: onRemove) {
-                    Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.dueFG)
+                    Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.danger)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Remove \(item.ingredient?.name ?? "ingredient")")

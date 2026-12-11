@@ -28,6 +28,7 @@ struct NewOrderView: View {
     @State private var template: ProductTemplate?
     @State private var sizeID: UUID?
     @State private var designLevelName = "Simple"
+    @State private var quantity = 1
     @State private var flavor = ""
     @State private var filling = ""
     @State private var designNotes = ""
@@ -55,7 +56,7 @@ struct NewOrderView: View {
     }
 
     private var size: SizeOption? {
-        template?.sizeOptions.first { $0.id == sizeID } ?? template?.sizeOptions.first
+        template?.sizeOptions.first { $0.id == sizeID } ?? template?.orderedSizes.first
     }
     private var designLevel: DesignLevelOption? {
         template?.designLevels.first { $0.name == designLevelName }
@@ -64,9 +65,10 @@ struct NewOrderView: View {
         guard let template, let bakery else { return nil }
         return PricingEngine.price(template.pricingInput(size: size, designLevel: designLevel, bakery: bakery))
     }
+    /// The order total: the suggested price for one, times the quantity (a hand-set price is the total).
     private var price: Decimal {
         if overridePrice, let v = Decimal(string: priceOverrideText, locale: .current) { return v }
-        return breakdown?.price ?? 0
+        return (breakdown?.price ?? 0) * Decimal(quantity)
     }
     private var deposit: Decimal { DepositCalculator.deposit(total: price, pct: depositPct) }
 
@@ -83,7 +85,7 @@ struct NewOrderView: View {
                     if let template, template.designLevels.count > 1 {
                         VStack(alignment: .leading, spacing: 8) {
                             FieldLabel(text: "Design level")
-                            PillSegmented(options: template.designLevels.map(\.name), selection: $designLevelName) { $0 }
+                            PillSegmented(options: template.orderedDesignLevels.map(\.name), selection: $designLevelName) { $0 }
                             if let level = designLevel {
                                 Text(level.example).font(.crumbCaption).foregroundStyle(Sprinkles.muted)
                             }
@@ -178,6 +180,16 @@ struct NewOrderView: View {
                 .crumbCard(vertical: 14, horizontal: 16)
             }
             .buttonStyle(.plain)
+            if template != nil {
+                Stepper(value: $quantity, in: 1...99) {
+                    HStack {
+                        Text("How many").font(.crumbBody)
+                        Spacer()
+                        Text("\(quantity)").font(.crumbBodyBold)
+                    }
+                }
+                .crumbCard(vertical: 8, horizontal: 16)
+            }
 
             if let template, !template.flavorOptions.isEmpty {
                 FlowLayout(spacing: 8) {
@@ -210,7 +222,7 @@ struct NewOrderView: View {
     }
 
     @ViewBuilder private var capacityNote: some View {
-        let warnings = planner.warnings(adding: size?.capacityUnits ?? 1, on: pickupDate)
+        let warnings = planner.warnings(adding: (size?.capacityUnits ?? 1) * Decimal(quantity), on: pickupDate)
         let load = planner.dayLoad(pickupDate)
         let day = pickupDate.formatted(.dateTime.weekday(.wide))
         if let first = warnings.first {
@@ -298,22 +310,29 @@ struct NewOrderView: View {
                     Text(Money.format(price)).font(.bigNumber(28))
                 }
             }
+            if quantity > 1, !overridePrice, let each = breakdown?.price {
+                HStack {
+                    Text("\(quantity) × \(Money.format(each))").font(.crumbLabel)
+                    Spacer()
+                }
+            }
             HStack {
                 Text("Deposit \(NSDecimalNumber(decimal: depositPct * 100).intValue)%").font(.crumbBody)
                 Spacer()
                 Text(Money.format(deposit)).font(.crumbBodyBold)
             }
-            if let wage = breakdown?.effectiveHourly, !overridePrice {
+            if let b = breakdown, !overridePrice, b.laborHours > 0 {
                 HStack {
-                    Text("You earn").font(.crumbLabel)
+                    Text("Pays you").font(.crumbLabel)
                     Spacer()
-                    Text("\(Money.format(wage))/hr").font(.crumbLabelBold)
+                    let profit = (b.price - b.cost) * Decimal(quantity)
+                    Text("\(Money.format(b.hourlyRate))/hr\(profit > 0 ? " + \(Money.format(profit)) profit" : "")").font(.crumbLabelBold)
                 }
             }
             Toggle("Set my own price", isOn: $overridePrice.animation())
                 .font(.crumbLabelBold)
                 .tint(Sprinkles.onMint)
-                .onChange(of: overridePrice) { _, on in if on && priceOverrideText.isEmpty { priceOverrideText = "\(breakdown?.price ?? 0)" } }
+                .onChange(of: overridePrice) { _, on in if on && priceOverrideText.isEmpty { priceOverrideText = "\((breakdown?.price ?? 0) * Decimal(quantity))" } }
         }
         .foregroundStyle(Sprinkles.onMint)
         .crumbCard(fill: Sprinkles.mint, shadow: false)
@@ -327,9 +346,9 @@ struct NewOrderView: View {
         depositPct = bakery?.depositPctDefault ?? 0.5
         if case .new = mode {
             template = templates.first
-            sizeID = template?.sizeOptions.first?.id
+            sizeID = template?.orderedSizes.first?.id
             flavor = template?.flavorOptions.first ?? ""
-            designLevelName = template?.designLevels.first?.name ?? "Simple"
+            designLevelName = template?.orderedDesignLevels.first?.name ?? "Simple"
             return
         }
         let source: Order
@@ -341,7 +360,8 @@ struct NewOrderView: View {
         let item = source.items.first
         template = item?.product ?? templates.first
         sizeID = template?.sizeOptions.first { $0.name == item?.options.sizeName }?.id
-        designLevelName = item?.options.designLevel ?? template?.designLevels.first?.name ?? "Simple"
+        designLevelName = item?.options.designLevel ?? template?.orderedDesignLevels.first?.name ?? "Simple"
+        quantity = max(1, item?.qty ?? 1)
         flavor = source.flavors
         filling = source.fillings
         designNotes = source.designNotes
@@ -355,7 +375,7 @@ struct NewOrderView: View {
             if source.depositDue > 0, source.priceTotal > 0 { depositPct = source.depositDue / source.priceTotal }
         }
         // Keep a hand-set price if it differs from what the engine suggests today.
-        if let suggested = breakdown?.price, suggested != source.priceTotal, source.priceTotal > 0 {
+        if let suggested = breakdown?.price, suggested * Decimal(quantity) != source.priceTotal, source.priceTotal > 0 {
             overridePrice = true
             priceOverrideText = "\(source.priceTotal)"
         }
@@ -374,7 +394,7 @@ struct NewOrderView: View {
         }
         order.customer = customer
         order.pickupAt = pickupDate
-        order.title = [size?.name ?? template?.name, flavor.isEmpty ? nil : flavor.lowercased()]
+        order.title = [quantity > 1 ? "\(quantity) ×" : nil, size?.name ?? template?.name, flavor.isEmpty ? nil : flavor.lowercased()]
             .compactMap { $0 }.joined(separator: " ")
         order.servings = (template?.showsServings ?? true) ? size?.servings : nil
         order.flavors = flavor
@@ -387,13 +407,13 @@ struct NewOrderView: View {
         order.allergens = Allergen.allCases.map(\.rawValue).filter(allergens.contains)
         order.priceTotal = price
         order.depositDue = deposit
-        order.capacityUnits = size?.capacityUnits ?? 1
+        order.capacityUnits = (size?.capacityUnits ?? 1) * Decimal(quantity)
 
         let options = OrderItemOptions(sizeName: size?.name, servings: size?.servings, flavor: flavor, filling: filling, designLevel: designLevelName)
         if let item = order.items.first {
-            item.product = template; item.options = options; item.unitPrice = price
+            item.product = template; item.options = options; item.qty = quantity; item.unitPrice = price / Decimal(quantity)
         } else {
-            order.items.append(OrderItem(product: template, options: options, unitPrice: price))
+            order.items.append(OrderItem(product: template, options: options, qty: quantity, unitPrice: price / Decimal(quantity)))
         }
         if let breakdown, !overridePrice {
             order.quoteSnapshot = try? JSONEncoder().encode(QuoteSnapshot(breakdown: breakdown, options: options))
@@ -544,7 +564,7 @@ struct ProductPicker: View {
                         if t.sizeOptions.isEmpty {
                             row(t, nil, title: t.name, detail: nil)
                         }
-                        ForEach(t.sizeOptions) { s in
+                        ForEach(t.orderedSizes) { s in
                             row(t, s, title: s.name, detail: t.showsServings ? "Serves \(s.servings)" : nil)
                         }
                     }

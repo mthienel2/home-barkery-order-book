@@ -88,8 +88,7 @@ enum Seed {
         ProductTemplate(
             name: "Sourdough loaf", category: "bread", baseLaborHours: Decimal(string: "0.5")!, packagingCost: 1,
             sizeOptions: [
-                SizeOption(name: "1 loaf", servings: 1, batchMultiplier: 1, laborHours: Decimal(string: "0.5")!, capacityUnits: Decimal(string: "0.25")!),
-                SizeOption(name: "2 loaves", servings: 2, batchMultiplier: 2, laborHours: Decimal(string: "0.75")!, capacityUnits: Decimal(string: "0.5")!),
+                SizeOption(name: "Loaf", servings: 1, batchMultiplier: 1, laborHours: Decimal(string: "0.5")!, capacityUnits: Decimal(string: "0.25")!),
             ],
             flavorOptions: ["Classic", "Jalapeño cheddar", "Cinnamon raisin"],
             designLevels: [DesignLevelOption(name: "Standard", example: "Scored and baked", extraHours: 0)],

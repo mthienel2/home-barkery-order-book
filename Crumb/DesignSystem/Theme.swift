@@ -42,6 +42,8 @@ enum Sprinkles {
     static let paidFG = Color(hex: 0x1E6B4A)
     static let dueBG = Color(hex: 0xFFE8B8)
     static let dueFG = Color(hex: 0x7A4B00)
+    /// Delete / remove actions.
+    static let danger = Color(hex: 0xC62828)
 
     // Lines
     static let divider = Color(hex: 0xF6DCE6)
