@@ -49,11 +49,7 @@
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "6740000020",
-          "introductoryOffer": {
-            "internalID": "67400000201",
-            "paymentMode": "free",
-            "subscriptionPeriod": "P1W"
-          },
+          "introductoryOffer": null,
           "localizations": [
             {
               "description": "Order book, pricing, reminders and backup.",

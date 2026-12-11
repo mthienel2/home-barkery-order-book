@@ -84,7 +84,8 @@ struct PaywallView: View {
     }
 
     private var buttonTitle: String {
-        store.isEligibleForTrial && store.trialLengthDays(selected) != nil ? "Start my free week" : "Subscribe"
+        let trial = selected == nil ? selectedID == SubscriptionStore.annualID : store.trialLengthDays(selected) != nil
+        return store.isEligibleForTrial && trial ? "Start my free week" : "Subscribe"
     }
 
     private func buy() {
@@ -156,7 +157,7 @@ struct PaywallView: View {
         HStack(spacing: 12) {
             planCard(id: SubscriptionStore.annualID, title: "Yearly",
                      price: store.annual?.displayPrice ?? "$79.99",
-                     detail: perMonth(store.annual) ?? "$6.67 a month",
+                     detail: (perMonth(store.annual) ?? "$6.67 a month") + " · 1 week free",
                      badge: savingsBadge)
             planCard(id: SubscriptionStore.monthlyID, title: "Monthly",
                      price: store.monthly?.displayPrice ?? "$9.99",

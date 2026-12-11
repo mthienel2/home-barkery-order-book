@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import StoreKit
 
-/// Subscriptions via StoreKit 2 ($9.99/mo or $79.99/yr, 7-day free trial).
+/// Subscriptions via StoreKit 2 ($9.99/mo, or $79.99/yr with a 7-day free trial).
 /// Phase 2 adds the "Crumblebake Storefront" tier (crumblebake_storefront_monthly / _annual) in the same group.
 ///
 /// In the simulator, purchases run against `Crumb/Crumb.storekit` (set on the Run scheme), so the
@@ -163,7 +163,7 @@ final class SubscriptionStore {
         let price = product?.displayPrice ?? (product?.id == Self.annualID ? "$79.99" : "$9.99")
         let isAnnual = (product?.id ?? Self.annualID) == Self.annualID
         let per = isAnnual ? "a year" : "a month"
-        let trialDays = trialLengthDays(product)
+        let trialDays = product == nil ? (isAnnual ? 7 : nil) : trialLengthDays(product)
         let cancel = "Cancel anytime in Settings › Apple ID › Subscriptions at least a day before it renews and you won’t be charged."
         if isEligibleForTrial, let trialDays, trialDays > 0 {
             let first = Calendar.current.date(byAdding: .day, value: trialDays, to: now) ?? now
@@ -174,6 +174,7 @@ final class SubscriptionStore {
 
     func trialLengthDays(_ product: Product?) -> Int? {
         guard let offer = product?.subscription?.introductoryOffer, offer.paymentMode == .freeTrial else {
+            // Before prices load, assume the App Store setup: only the yearly plan has the free week.
             return product == nil ? 7 : nil
         }
         let p = offer.period

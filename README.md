@@ -16,7 +16,7 @@ open Crumb.xcodeproj
 2. Run on an iPhone or iPad simulator. Debug launch arguments (Edit Scheme › Run › Arguments):
    - `-seedSampleData` starts with orders like the mockups
    - `-skipPaywall` treats you as subscribed
-3. Purchases in the simulator use `Crumb/Crumb.storekit` (already set on the Run scheme): the paywall, free trial, renewals and cancellation all work locally. Manage test purchases in Xcode › Debug › StoreKit › Manage Transactions.
+3. Purchases in the simulator use `Crumb/Crumb.storekit` (already set on the Run scheme): the paywall, the yearly plan's free week, renewals and cancellation all work locally. Manage test purchases in Xcode › Debug › StoreKit › Manage Transactions.
 4. **Supabase** (project `aoxabllbrpnstrrnnmwk`):
    - *Authentication › Sign In / Providers › Allow anonymous sign-ins*: on.
    - *Authentication › Sign In / Providers › Apple*: enabled, with `com.mthienel.crumblebake` under Client IDs (no secret needed for the native button).
@@ -62,4 +62,4 @@ wage  = (price − ingredients − packaging − overhead) ÷ labor hours
 - [x] Pick customers from Contacts, birthday nudges, photo sync across devices
 - [x] Onboarding (3 questions + starter templates), StoreKit 2 paywall with 7-day trial, read-only mode when a subscription lapses
 - [x] Sign in with Apple (moves the anonymous bakery to the Apple ID), in-app account deletion (Edge Functions `claim-bakery`, `delete-account`)
-- [ ] Before TestFlight: App Store Connect products `crumblebake_monthly` / `crumblebake_annual` with a 1-week free trial, privacy policy URL, app icon, Sentry + PostHog keys, optional RevenueCat in observer mode for webhooks
+- [ ] Before TestFlight: App Store Connect products `crumblebake_monthly` (no trial) / `crumblebake_annual` (1-week free trial), privacy policy URL, app icon, Sentry + PostHog keys, optional RevenueCat in observer mode for webhooks
