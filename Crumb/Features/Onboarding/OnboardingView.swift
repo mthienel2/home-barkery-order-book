@@ -46,6 +46,8 @@ struct OnboardingView: View {
                         "undercharging": model.isUndercharging,
                         "current_wage": NSDecimalNumber(decimal: model.currentWage ?? 0).doubleValue,
                         "suggested_wage": NSDecimalNumber(decimal: model.suggestedWage).doubleValue,
+                        "hourly_rate": model.rateValue.rounded(),
+                        "hands_on_hours": model.hours,
                     ])
                 }
             }
@@ -306,10 +308,20 @@ struct OnboardingView: View {
                 MoneyField(placeholder: "65", text: $model.currentPriceText, large: true).focused($focused)
             }
             VStack(spacing: 18) {
-                OnbSlider(label: "Hours from start to boxed", valueText: "\(model.hours.formatted(.number.precision(.fractionLength(0...2)))) h",
-                          value: $model.hours, range: 0.5...8, step: 0.25)
+                VStack(alignment: .leading, spacing: 6) {
+                    OnbSlider(label: "Your hands-on time", valueText: "\(model.hours.formatted(.number.precision(.fractionLength(0...2)))) h",
+                              value: $model.hours, range: 0.25...8, step: 0.25)
+                    Text("Only the time you’re working, not rising, baking or cooling. Baking a batch? Divide by how many you make.")
+                        .font(.crumbCaption).foregroundStyle(Sprinkles.muted)
+                }
                 OnbSlider(label: "Ingredients & packaging", valueText: Money.format(Decimal(model.materials)),
                           value: $model.materials, range: 1...60, step: 1)
+                VStack(alignment: .leading, spacing: 6) {
+                    OnbSlider(label: "What your time is worth", valueText: Money.format(model.hourlyRate) + "/hr",
+                              value: $model.rateValue, range: 15...60, step: 1)
+                    Text("Your price pays you this, plus 20% profit on top. Change it anytime in Pricing.")
+                        .font(.crumbCaption).foregroundStyle(Sprinkles.muted)
+                }
             }
             .crumbCard(padding: 16)
         }

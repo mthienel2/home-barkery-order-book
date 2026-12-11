@@ -72,7 +72,7 @@ final class OnboardingModel {
             case .cake6: (2.5, 13)
             case .cookies: (2.5, 10)
             case .cupcakes: (2, 12)
-            case .sourdough: (1, 4)
+            case .sourdough: (0.25, 4)   // hands-on time per loaf when baking a batch
             }
         }
 
@@ -124,8 +124,11 @@ final class OnboardingModel {
     var payments: Set<PaymentMethod> = []
     var handles: [PaymentMethod: String] = [:]
 
+    /// What they want to earn an hour (slider on the price screen; becomes the bakery's rate).
+    var rateValue: Double = 25
+    var hourlyRate: Decimal { Decimal(rateValue.rounded()) }
+
     // Business defaults the reveal uses (same as a new Bakery).
-    var hourlyRate: Decimal = 25
     var marginPct: Decimal = 0.20
     var overhead: Decimal = 3
     var roundingStep: Decimal = 5
@@ -201,6 +204,7 @@ final class OnboardingModel {
         }()
         let name = bakeryName.trimmingCharacters(in: .whitespaces)
         if !name.isEmpty { bakery.name = name }
+        bakery.hourlyRate = hourlyRate
         for m in payments where m == .venmo || m == .cashApp || m == .zelle {
             let handle = (handles[m] ?? "").trimmingCharacters(in: .whitespaces)
             bakery.paymentHandles[m.title] = handle
