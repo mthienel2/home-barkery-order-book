@@ -171,7 +171,14 @@ final class OnboardingModel {
     }
 
     var suggestedPrice: Decimal { breakdown.price }
-    var suggestedWage: Decimal { breakdown.effectiveHourly ?? 0 }
+    /// The hourly rate the suggested price pays for their time: the rate they picked (lower only if
+    /// rounding down ate into it). The 20% on top is profit, shown on its own, not folded into wages.
+    var suggestedWage: Decimal { min(hourlyRate, breakdown.effectiveHourly ?? 0) }
+
+    /// What's left at the suggested price after materials, overhead and their time.
+    var suggestedProfit: Decimal {
+        max(0, suggestedPrice - materialsDecimal - overhead - hoursDecimal * hourlyRate)
+    }
 
     /// What they earn per hour at today's price after materials and overhead (can be negative).
     var currentWage: Decimal? {

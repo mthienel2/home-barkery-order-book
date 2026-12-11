@@ -348,7 +348,9 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Crumblebake suggests").font(.nunito(15, .extraBold))
                     Text(OnboardingModel.money(model.suggestedPrice)).font(.bigNumber(48))
-                    Text("which pays you \(OnboardingModel.wage(model.suggestedWage))").font(.nunito(16, .extraBold))
+                    Text(model.suggestedProfit > 0
+                         ? "which pays your \(OnboardingModel.wage(model.suggestedWage)), plus \(OnboardingModel.money(PricingEngine.round(model.suggestedProfit, scale: 0))) profit"
+                         : "which pays you \(OnboardingModel.wage(model.suggestedWage))").font(.nunito(16, .extraBold))
                 }
                 .foregroundStyle(Sprinkles.onMint)
                 .crumbCard(padding: 20, fill: Sprinkles.mint, shadow: false)
