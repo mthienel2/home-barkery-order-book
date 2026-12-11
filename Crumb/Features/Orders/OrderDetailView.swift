@@ -335,8 +335,6 @@ struct RecordPaymentSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
-                Text(kind == .deposit ? "Deposit received" : "Paid in full")
-                    .font(.sectionTitle)
                 FieldLabel(text: "Amount")
                 CrumbTextField(placeholder: "0", text: $amountText)
                     .keyboardType(.decimalPad)
@@ -353,6 +351,9 @@ struct RecordPaymentSheet: View {
             }
             .padding(20)
             .crumbScreen()
+            // Title in the bar next to Cancel, so the button never sits on top of it.
+            .navigationTitle(kind == .deposit ? "Deposit received" : "Paid in full")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
