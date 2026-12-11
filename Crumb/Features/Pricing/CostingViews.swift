@@ -89,7 +89,8 @@ struct IngredientEditor: View {
                     Button("Save", action: save).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || qty <= 0)
                 }
             }
-            .confirmationDialog("Delete \(name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            .alert("Delete \(name)?", isPresented: $confirmDelete) {
+                Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) {
                     if let ingredient {
                         context.insert(PendingDeletion(table: "ingredients", rowID: ingredient.id))
@@ -233,7 +234,8 @@ struct RecipeEditor: View {
         .navigationTitle(recipe.name)
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear(perform: markChanged)
-        .confirmationDialog("Delete \(recipe.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete \(recipe.name)?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 context.insert(PendingDeletion(table: "recipes", rowID: recipe.id))
                 context.delete(recipe)

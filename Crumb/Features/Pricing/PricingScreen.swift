@@ -60,11 +60,11 @@ struct PricingScreen: View {
             .crumbScreen()
             .navigationDestination(for: ProductTemplate.self) { ProductPricingView(template: $0) }
             .toolbar(.hidden, for: .navigationBar)
-            .confirmationDialog(
+            .alert(
                 "Delete \(pendingDelete?.name ?? "product")?",
-                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-                titleVisibility: .visible
+                isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
             ) {
+                Button("Cancel", role: .cancel) { pendingDelete = nil }
                 Button("Delete product", role: .destructive) {
                     if let t = pendingDelete { ProductTemplate.delete(t, in: context) }
                     pendingDelete = nil
@@ -182,7 +182,8 @@ struct ProductPricingView: View {
         .toolbarBackground(Sprinkles.background, for: .navigationBar)
         .onAppear { if levelName.isEmpty { levelName = template.designLevels.dropFirst().first?.name ?? template.designLevels.first?.name ?? "" } }
         .sheet(isPresented: $showEditor) { ProductEditor(template: template) }
-        .confirmationDialog("Delete \(template.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete \(template.name)?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete product", role: .destructive) {
                 dismiss()
                 ProductTemplate.delete(template, in: context)

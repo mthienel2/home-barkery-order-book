@@ -166,11 +166,11 @@ struct ProductsListView: View {
                     }
             }
         }
-        .confirmationDialog(
+        .alert(
             "Delete \(pendingDelete?.name ?? "product")?",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
         ) {
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
             Button("Delete product", role: .destructive) {
                 if let t = pendingDelete { ProductTemplate.delete(t, in: context) }
                 pendingDelete = nil

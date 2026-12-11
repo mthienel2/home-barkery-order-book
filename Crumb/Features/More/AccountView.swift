@@ -47,7 +47,7 @@ struct AccountView: View {
         .background(Sprinkles.background)
         .navigationTitle("Account")
         .task { await sync.refreshAccount() }
-        .confirmationDialog("This Apple ID already has a Crumblebake bakery", isPresented: $askExisting, titleVisibility: .visible) {
+        .alert("This Apple ID already has a Crumblebake bakery", isPresented: $askExisting) {
             Button("Use that bakery on this device", role: .destructive) {
                 Task { working = true; await sync.useExistingAccount(); working = false }
             }
@@ -57,7 +57,8 @@ struct AccountView: View {
         } message: {
             Text("Using it replaces the orders on this device with the ones saved to your Apple ID.")
         }
-        .confirmationDialog("Delete your account?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete your account?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete everything", role: .destructive, action: deleteAccount)
         } message: {
             Text("Your bakery, orders, customers and photos will be removed from this device and from Crumblebake’s servers. This can’t be undone. Export a CSV first if you want a copy.")

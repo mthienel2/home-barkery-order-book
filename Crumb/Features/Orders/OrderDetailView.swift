@@ -72,7 +72,7 @@ struct OrderDetailView: View {
             RecordPaymentSheet(order: order, kind: kind)
                 .presentationDetents([.medium])
         }
-        .confirmationDialog("Cancel this order?", isPresented: $confirmCancel, titleVisibility: .visible) {
+        .alert("Cancel this order?", isPresented: $confirmCancel) {
             Button("Cancel order", role: .destructive) { order.status = .cancelled; save() }
             Button("Keep it", role: .cancel) {}
         } message: {
