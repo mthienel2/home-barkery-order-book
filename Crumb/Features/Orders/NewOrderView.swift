@@ -222,8 +222,8 @@ struct NewOrderView: View {
         case .blocked: "That day is blocked off"
         case .dayFull(let limit): "Over your limit of \(limit) orders that day"
         case .weekFull(let limit): "Over your limit of \(limit) orders that week"
-        case .dayUnitsFull: "Over your cake units for that day"
-        case .weekUnitsFull: "Over your cake units for that week"
+        case .dayUnitsFull: "Over your capacity units for that day"
+        case .weekUnitsFull: "Over your capacity units for that week"
         }
     }
 
