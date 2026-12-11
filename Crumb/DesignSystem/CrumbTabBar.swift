@@ -10,7 +10,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .calendar: "Calendar"
         case .orders: "Orders"
         case .pricing: "Pricing"
-        case .more: "More"
+        case .more: "Settings"
         }
     }
 
@@ -21,7 +21,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .calendar: "calendar"
         case .orders: "list.clipboard"
         case .pricing: "tag"
-        case .more: "ellipsis.circle"
+        case .more: "gearshape"
         }
     }
 

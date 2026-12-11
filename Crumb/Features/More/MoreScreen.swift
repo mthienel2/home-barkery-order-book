@@ -19,7 +19,7 @@ struct MoreScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    ScreenHeader(title: "More")
+                    ScreenHeader(title: "Settings")
                     VStack(spacing: 14) {
                         profileCard
                         storefrontCard
