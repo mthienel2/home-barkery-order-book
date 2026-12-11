@@ -13,9 +13,11 @@ struct PricingScreen: View {
     @State private var showRates = false
     @State private var section: PricingSection = .products
     @State private var pendingDelete: ProductTemplate?
+    @State private var newProduct: ProductTemplate?
+    @State private var path: [ProductTemplate] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 0) {
                     ScreenHeader(title: "Pricing", subtitle: ratesSubtitle) {
@@ -70,6 +72,12 @@ struct PricingScreen: View {
             } message: {
                 Text("Orders you already took for it keep their details and price.")
             }
+            .sheet(item: $newProduct) { t in
+                ProductEditor(template: t, isNew: true) { added in
+                    if added { path.append(t) }   // land on its price once it's set up
+                }
+                .interactiveDismissDisabled()
+            }
             .sheet(isPresented: $showRates) {
                 if let bakery = bakeries.first { RatesSheet(bakery: bakery).presentationDetents([.medium, .large]) }
             }
@@ -81,10 +89,11 @@ struct PricingScreen: View {
         return "\(Money.format(b.hourlyRate))/hr · \(NSDecimalNumber(decimal: b.marginPct * 100).intValue)% margin · \(Money.format(b.overheadPerOrder)) overhead"
     }
 
+    /// Opens the editor on a fresh product; it's only kept if they tap Add.
     private func addProduct() {
-        let t = ProductTemplate(name: "New product", sizeOptions: [SizeOption(name: "Standard", servings: 12, batchMultiplier: 1, laborHours: 2)])
+        let t = ProductTemplate(name: "", sizeOptions: [SizeOption(name: "Standard", servings: 12, batchMultiplier: 1, laborHours: 2)])
         context.insert(t)
-        try? context.save()
+        newProduct = t
     }
 }
 
@@ -255,6 +264,10 @@ struct RatesSheet: View {
 struct ProductEditor: View {
     @Environment(\.isReadOnly) private var isReadOnly
     @Bindable var template: ProductTemplate
+    /// A product that doesn't exist yet: title "New product", Cancel throws it away, Add keeps it.
+    var isNew = false
+    var onFinish: (Bool) -> Void = { _ in }
+    @FocusState private var nameFocused: Bool
     @Query(sort: \Recipe.name) private var recipes: [Recipe]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -263,7 +276,11 @@ struct ProductEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $template.name)
+                    TextField("Name (e.g. Sourdough loaf)", text: $template.name)
+                        .focused($nameFocused)
+                    Picker("Type", selection: $template.category) {
+                        ForEach(ProductTemplate.categories, id: \.id) { c in Text(c.title).tag(c.id) }
+                    }
                     Picker("Recipe", selection: $template.recipe) {
                         Text("None (type a cost)").tag(Recipe?.none)
                         ForEach(recipes) { r in
@@ -342,18 +359,42 @@ struct ProductEditor: View {
             .scrollDismissesKeyboard(.interactively)
             .clearsTabBar()
             .background(Sprinkles.background)
-            .navigationTitle("Edit product")
+            .navigationTitle(isNew ? "New product" : "Edit product")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if isNew {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            ProductTemplate.delete(template, in: context)
+                            dismiss()
+                            onFinish(false)
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { template.updatedAt = .now; template.needsSync = true; try? context.save(); dismiss() }
+                    Button(isNew ? "Add" : "Done") {
+                        if template.name.trimmingCharacters(in: .whitespaces).isEmpty { template.name = "New product" }
+                        template.updatedAt = .now
+                        template.needsSync = true
+                        try? context.save()
+                        dismiss()
+                        onFinish(true)
+                    }
+                    .disabled(isNew && template.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            .onAppear { if isNew { nameFocused = true } }
         }
     }
 }
 
 extension ProductTemplate {
+    /// Product types the editor offers; they decide the order form's heading, servings and filling.
+    static let categories: [(id: String, title: String)] = [
+        ("cake", "Cake"), ("cupcakes", "Cupcakes"), ("cookies", "Cookies"),
+        ("bread", "Bread"), ("boxes", "Dessert box"), ("other", "Other"),
+    ]
+
     /// Removes the product here and, on the next sync, from Supabase. Orders keep their own copy of
     /// size, flavor and price; the server just clears their link to the product.
     static func delete(_ template: ProductTemplate, in context: ModelContext) {
