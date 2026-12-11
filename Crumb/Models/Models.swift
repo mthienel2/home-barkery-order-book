@@ -55,9 +55,8 @@ enum OrderStatus: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// The happy path shown in the order-detail progress bar. "Baking" (inProgress) was dropped
-    /// from it; older orders still carrying that status show as Confirmed.
-    static let progression: [OrderStatus] = [.inquiry, .quoted, .confirmed, .ready, .completed]
+    /// The happy path shown in the order-detail progress bar.
+    static let progression: [OrderStatus] = [.inquiry, .quoted, .confirmed, .inProgress, .ready, .completed]
 
     /// Statuses a baker can pick by hand.
     static let selectable: [OrderStatus] = progression + [.cancelled]

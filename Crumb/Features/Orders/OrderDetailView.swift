@@ -214,7 +214,7 @@ struct OrderDetailView: View {
     }
 
     /// The one next step for this order, walking the progress bar a stage at a time:
-    /// deposit (or confirm) → ready → balance paid → picked up / delivered.
+    /// deposit (or confirm) → start baking → ready → balance paid → picked up / delivered.
     @ViewBuilder private var primaryAction: some View {
         let delivery = order.fulfillment == .delivery
         let early: Set<OrderStatus> = [.inquiry, .quoted, .confirmed]
@@ -223,7 +223,9 @@ struct OrderDetailView: View {
                 Button("Deposit received") { paymentSheet = .deposit }
             } else if order.status == .inquiry || order.status == .quoted {
                 Button("Confirm order") { advance(to: .confirmed) }
-            } else if order.status == .confirmed || order.status == .inProgress {
+            } else if order.status == .confirmed {
+                Button("Start baking") { advance(to: .inProgress) }
+            } else if order.status == .inProgress {
                 Button(delivery ? "Ready to deliver" : "Ready for pickup") { advance(to: .ready) }
             } else if order.status == .ready && !order.isPaidInFull {
                 Button("Mark paid") { paymentSheet = .balance }
@@ -283,8 +285,7 @@ struct StatusProgress: View {
 
     var body: some View {
         let steps = OrderStatus.progression
-        let shown = status == .inProgress ? .confirmed : status
-        let currentIndex = steps.firstIndex(of: shown) ?? -1
+        let currentIndex = steps.firstIndex(of: status) ?? -1
         HStack(alignment: .top, spacing: 6) {
             ForEach(Array(steps.enumerated()), id: \.element) { index, step in
                 Button { onSelect(step) } label: {
@@ -293,7 +294,7 @@ struct StatusProgress: View {
                             .fill(index <= currentIndex ? Sprinkles.accent : Sprinkles.track)
                             .frame(height: 8)
                         Text(step.title)
-                            .font(.nunito(12, index == currentIndex ? .black : .semibold))
+                            .font(.nunito(11, index == currentIndex ? .black : .semibold))
                             .foregroundStyle(index <= currentIndex ? Sprinkles.ink : Sprinkles.muted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
