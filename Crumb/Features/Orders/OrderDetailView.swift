@@ -15,6 +15,7 @@ struct OrderDetailView: View {
     @State private var showEdit = false
     @State private var showDuplicate = false
     @State private var paymentSheet: PaymentKind?
+    @State private var requestSheet: PaymentRequest.Kind?
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var confirmCancel = false
 
@@ -61,6 +62,11 @@ struct OrderDetailView: View {
         }
         .sheet(isPresented: $showEdit) { NewOrderView(editing: order) }
         .sheet(isPresented: $showDuplicate) { NewOrderView(duplicating: order) }
+        .sheet(item: $requestSheet) { kind in
+            if let bakery = bakeries.first {
+                PaymentRequestSheet(order: order, bakery: bakery, kind: kind)
+            }
+        }
         .sheet(item: $paymentSheet) { kind in
             RecordPaymentSheet(order: order, kind: kind)
                 .presentationDetents([.medium])
@@ -168,7 +174,24 @@ struct OrderDetailView: View {
         return Calendar.current.date(byAdding: .day, value: -days, to: order.pickupAt) ?? order.pickupAt
     }
 
+    /// What's owed right now: the deposit until it's in, then the balance.
+    private var requestKind: PaymentRequest.Kind? {
+        guard order.status != .cancelled, !isReadOnly, order.status != .inquiry else { return nil }
+        if !order.isDepositPaid && order.depositDue > 0 { return .deposit }
+        if !order.isPaidInFull && order.balanceDue > 0 { return .balance }
+        return nil
+    }
+
     @ViewBuilder private var actions: some View {
+        if let kind = requestKind, bakeries.first != nil {
+            Button {
+                requestSheet = kind
+            } label: {
+                Label("Request \(kind == .deposit ? "deposit" : "balance") · \(Money.format(kind == .deposit ? order.depositDue : order.balanceDue, cents: true))",
+                      systemImage: "paperplane.fill")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+        }
         HStack(spacing: 12) {
             if let bakery = bakeries.first {
                 ShareLink(item: OrderPDF(order: order, bakery: bakery), preview: SharePreview("\(order.customer?.shortName ?? "Order") – \(order.status == .quoted ? "Quote" : "Invoice")")) {
@@ -222,6 +245,10 @@ struct OrderDetailView: View {
 }
 
 extension PaymentKind: Identifiable { var id: String { rawValue } }
+
+extension PaymentRequest.Kind: Identifiable {
+    var id: String { self == .deposit ? "deposit" : "balance" }
+}
 
 // MARK: - Status progress bar
 
