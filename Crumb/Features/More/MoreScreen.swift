@@ -48,6 +48,8 @@ struct MoreScreen: View {
                             .buttonStyle(.plain)
                             CrumbDivider().padding(.horizontal, 16)
                             link("Account", "Sign in, delete account") { AccountView() }
+                            CrumbDivider().padding(.horizontal, 16)
+                            link("Help & feedback", "Send feedback, email support") { HelpView() }
                         }
                         .crumbCard(padding: 0)
                     }

@@ -45,6 +45,8 @@ targets:
       path: Crumb/Info.plist
       properties:
         CFBundleDisplayName: Crumblebake
+        ITSAppUsesNonExemptEncryption: false
+        UIUserInterfaceStyle: Light
         UILaunchScreen:
           UIColorName: ""
         UIApplicationSceneManifest:
@@ -62,9 +64,6 @@ targets:
           - Nunito-Bold.ttf
           - Nunito-ExtraBold.ttf
           - Nunito-Black.ttf
-        NSPhotoLibraryUsageDescription: Attach inspiration photos to an order.
-        NSCameraUsageDescription: Take photos of inspiration or finished cakes.
-        NSContactsUsageDescription: Pick a customer from your contacts.
         SupabaseURL: $(SUPABASE_URL)
         SupabasePublishableKey: $(SUPABASE_PUBLISHABLE_KEY)
 

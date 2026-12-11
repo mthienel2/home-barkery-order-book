@@ -23,6 +23,12 @@ open Crumb.xcodeproj
 
 `Config/Crumb.xcconfig` holds the Supabase URL and publishable key (safe to ship; row-level security protects the data). Put overrides for another project in `Config/Secrets.xcconfig` (gitignored).
 
+## Website (crumblebake.com)
+
+`site/` is a static site: home, `/support/` and `/privacy/`. Host it with Cloudflare Pages:
+Workers & Pages › Create › Pages › Connect to Git › this repo, framework preset **None**, build command empty,
+build output directory **`site`**, then Custom domains › `crumblebake.com`. Every push to `main` redeploys it.
+
 ## Layout
 
 ```

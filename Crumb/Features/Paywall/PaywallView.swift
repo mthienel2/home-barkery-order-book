@@ -58,8 +58,8 @@ struct PaywallView: View {
 
                 HStack(spacing: 20) {
                     Button("Restore") { Task { await restore() } }
-                    Link("Terms", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                    Link("Privacy", destination: URL(string: "https://example.com/privacy")!) // TODO: real privacy policy URL before submission
+                    Link("Terms", destination: Links.terms)
+                    Link("Privacy", destination: Links.privacy)
                 }
                 .font(.crumbLabelBold)
                 .foregroundStyle(Sprinkles.link)

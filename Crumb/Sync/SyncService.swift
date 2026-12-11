@@ -416,6 +416,25 @@ final class SyncService {
 
     @ObservationIgnored private var anonymousSession: Session?
 
+    // MARK: Feedback
+
+    struct FeedbackRecord: Encodable {
+        var message: String
+        var reply_to: String?
+        var app_version: String
+        var device: String
+        var os_version: String
+    }
+
+    /// Saves feedback to Supabase (insert-only table; read it in the dashboard).
+    func sendFeedback(_ message: String, replyTo: String?) async throws {
+        guard let client else { throw SyncError.notConfigured }
+        _ = try await ensureSession(client)
+        let row = FeedbackRecord(message: message, reply_to: replyTo, app_version: AppInfo.version,
+                                 device: AppInfo.deviceModel, os_version: AppInfo.osVersion)
+        try await client.from("feedback").insert(row, returning: .minimal).execute()
+    }
+
     /// Deletes the bakery, its photos and the account on the server, then clears this device.
     func deleteAccount() async throws {
         guard let client, let container else { throw SyncError.notConfigured }
