@@ -9,6 +9,7 @@ struct CrumbApp: App {
 
     init() {
         Telemetry.start()
+        KeyboardAssist.shared.start()
         do {
             container = try ModelContainer(for: Schema(CrumbSchema.models))
         } catch {

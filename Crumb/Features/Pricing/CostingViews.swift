@@ -62,7 +62,7 @@ struct IngredientEditor: View {
             Form {
                 Section {
                     TextField("Name (e.g. Butter)", text: $name)
-                    DecimalField(title: "Price paid ($)", value: $cost)
+                    DecimalField(title: "Price paid", prefix: "$", value: $cost)
                     DecimalField(title: "Amount", value: $qty)
                     Picker("Unit", selection: $unit) {
                         ForEach(Units.all, id: \.self) { Text($0).tag($0) }
@@ -78,6 +78,7 @@ struct IngredientEditor: View {
             }
             .font(.crumbBody)
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(Sprinkles.background)
             .navigationTitle(ingredient == nil ? "New ingredient" : "Edit ingredient")
             .navigationBarTitleDisplayMode(.inline)
@@ -225,6 +226,7 @@ struct RecipeEditor: View {
         .disabled(isReadOnly)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle(recipe.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -270,10 +272,7 @@ private struct RecipeItemRow: View {
                 Text(item.isConvertible ? Money.format(item.cost, cents: true) : "—").font(.crumbBodyBold)
             }
             HStack {
-                TextField("Qty", value: $item.qty, format: .number)
-                    .keyboardType(.decimalPad)
-                    .frame(maxWidth: 90)
-                    .textFieldStyle(.roundedBorder)
+                NumberBox(value: Binding(get: { item.qty }, set: { item.qty = $0 ?? 0 }), placeholder: "Qty", minWidth: 80)
                 Picker("Unit", selection: $item.unit) {
                     ForEach(Units.all, id: \.self) { Text($0).tag($0) }
                 }

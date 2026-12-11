@@ -288,7 +288,9 @@ struct NewOrderView: View {
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .font(.bigNumber(28))
-                        .frame(maxWidth: 140)
+                        .padding(.horizontal, 12)
+                        .frame(maxWidth: 160, minHeight: 48)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Sprinkles.track))
                 } else {
                     Text(Money.format(price)).font(.bigNumber(28))
                 }
@@ -485,6 +487,7 @@ struct CustomerPicker: View {
             }
             .searchable(text: $search)
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(Sprinkles.background)
             .font(.crumbBody)
             .navigationTitle("Customer")
@@ -542,6 +545,7 @@ struct ProductPicker: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(Sprinkles.background)
             .font(.crumbBody)
             .navigationTitle("Product")

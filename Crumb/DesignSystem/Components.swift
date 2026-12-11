@@ -35,7 +35,9 @@ extension View {
             .font(.crumbBody)
             .foregroundStyle(Sprinkles.ink)
             .background(Sprinkles.background.ignoresSafeArea())
+            .scrollDismissesKeyboard(.interactively)   // drag down to put the keyboard away
     }
+
 }
 
 // MARK: - Pills (status badges)

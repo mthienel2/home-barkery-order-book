@@ -180,6 +180,7 @@ struct ProductsListView: View {
         }
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle("Products")
     }
@@ -218,6 +219,7 @@ struct CustomersView: View {
         .searchable(text: $search)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle("Customers")
     }
@@ -274,6 +276,7 @@ struct CustomerDetailView: View {
         .disabled(isReadOnly)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle(customer.shortName)
         .onAppear { hasBirthday = customer.birthday != nil }
@@ -314,6 +317,7 @@ struct BusinessProfileView: View {
         .disabled(isReadOnly)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle("Business profile")
         .onChange(of: logoItem) { _, item in
@@ -346,6 +350,7 @@ struct DepositSettingsView: View {
         .disabled(isReadOnly)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle("Deposits")
         .onDisappear { bakery.updatedAt = .now; bakery.needsSync = true }
@@ -375,6 +380,7 @@ struct CapacitySettingsView: View {
         .disabled(isReadOnly)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle("Capacity")
     }
@@ -402,17 +408,13 @@ struct CapacitySettingsView: View {
 
     private func unitsRow(_ title: String, scope: CapacityScope) -> some View {
         let r = rules.first { $0.scope == scope }
-        return HStack {
-            Text(title)
-            Spacer()
-            TextField("No limit", value: Binding(
+        return NumberBox(
+            value: Binding(
                 get: { r?.limitUnits },
                 set: { let rr = rule(scope); rr.limitUnits = $0; rr.updatedAt = .now; rr.needsSync = true }
-            ), format: .number)
-            .keyboardType(.decimalPad)
-            .multilineTextAlignment(.trailing)
-            .font(.crumbBodyBold)
-        }
+            ),
+            placeholder: "No limit", title: title
+        )
     }
 }
 
@@ -437,6 +439,7 @@ struct BackupView: View {
         }
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle("Backup & export")
     }

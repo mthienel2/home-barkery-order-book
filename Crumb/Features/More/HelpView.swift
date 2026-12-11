@@ -92,6 +92,7 @@ struct HelpView: View {
         .font(.crumbBody)
         .tint(Sprinkles.accent)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle("Help & feedback")
         .onAppear { if replyTo.isEmpty { replyTo = sync.accountEmail ?? "" } }

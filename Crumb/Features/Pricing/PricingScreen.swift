@@ -227,10 +227,10 @@ struct RatesSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    DecimalField(title: "Hourly rate ($)", value: $bakery.hourlyRate)
+                    DecimalField(title: "Hourly rate", prefix: "$", suffix: "/hr", value: $bakery.hourlyRate)
                     PercentField(title: "Target margin", value: $bakery.marginPct)
-                    DecimalField(title: "Overhead per order ($)", value: $bakery.overheadPerOrder)
-                    DecimalField(title: "Round prices to ($)", value: $bakery.roundingStep)
+                    DecimalField(title: "Overhead per order", prefix: "$", value: $bakery.overheadPerOrder)
+                    DecimalField(title: "Round prices to", prefix: "$", value: $bakery.roundingStep)
                 } footer: {
                     Text("Price = (ingredients + packaging + overhead + hours × rate) × (1 + margin), rounded to your step.")
                 }
@@ -238,6 +238,7 @@ struct RatesSheet: View {
             .disabled(isReadOnly)
             .font(.crumbBody)
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(Sprinkles.background)
             .navigationTitle("Rates")
             .navigationBarTitleDisplayMode(.inline)
@@ -269,9 +270,9 @@ struct ProductEditor: View {
                         }
                     }
                     if template.recipe == nil {
-                        DecimalField(title: "Ingredients per batch ($)", value: $template.manualIngredientCost)
+                        DecimalField(title: "Ingredients per batch", prefix: "$", value: $template.manualIngredientCost)
                     }
-                    DecimalField(title: "Packaging ($)", value: $template.packagingCost)
+                    DecimalField(title: "Packaging", prefix: "$", value: $template.packagingCost)
                 } header: { Text("Product") } footer: {
                     Text(template.recipe == nil ? "Link a recipe to cost ingredients from your library." : "Ingredient cost comes from the recipe, times the batches for each size.")
                 }
@@ -295,7 +296,7 @@ struct ProductEditor: View {
                                 Stepper("Serves \(size.servings)", value: $size.servings, in: 1...300)
                             }
                             DecimalField(title: "Batches", value: $size.batchMultiplier)
-                            DecimalField(title: "Labor hours", value: $size.laborHours)
+                            DecimalField(title: "Labor hours", suffix: "h", value: $size.laborHours)
                             DecimalField(title: "Capacity units", value: $size.capacityUnits)
                         }
                     }
@@ -310,7 +311,7 @@ struct ProductEditor: View {
                     ForEach($template.designLevels) { $level in
                         HStack {
                             TextField("Level", text: $level.name)
-                            DecimalField(title: "+ hours", value: $level.extraHours).frame(maxWidth: 150)
+                            NumberBox(value: Binding(get: { $level.wrappedValue.extraHours }, set: { $level.wrappedValue.extraHours = $0 ?? 0 }), prefix: "+", suffix: "h", minWidth: 80)
                             if template.designLevels.count > 1 {
                                 Button(role: .destructive) {
                                     let id = level.id
@@ -337,6 +338,7 @@ struct ProductEditor: View {
             .disabled(isReadOnly)
             .font(.crumbBody)
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(Sprinkles.background)
             .navigationTitle("Edit product")
             .navigationBarTitleDisplayMode(.inline)
@@ -345,37 +347,6 @@ struct ProductEditor: View {
                     Button("Done") { template.updatedAt = .now; template.needsSync = true; try? context.save(); dismiss() }
                 }
             }
-        }
-    }
-}
-
-struct DecimalField: View {
-    let title: String
-    @Binding var value: Decimal
-    var body: some View {
-        HStack {
-            Text(title).foregroundStyle(Sprinkles.muted)
-            Spacer()
-            TextField(title, value: $value, format: .number)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .font(.crumbBodyBold)
-        }
-    }
-}
-
-struct PercentField: View {
-    let title: String
-    @Binding var value: Decimal
-    var body: some View {
-        HStack {
-            Text(title).foregroundStyle(Sprinkles.muted)
-            Spacer()
-            TextField(title, value: Binding(get: { value * 100 }, set: { value = $0 / 100 }), format: .number)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .font(.crumbBodyBold)
-            Text("%")
         }
     }
 }
