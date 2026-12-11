@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.10"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0"   # what TestFlight already has; keep for launch
     CURRENT_PROJECT_VERSION: "2"
     DEVELOPMENT_TEAM: "8CH7NHY3U2"
 
@@ -72,6 +72,9 @@ targets:
       path: Crumb/Info.plist
       properties:
         CFBundleDisplayName: Crumblebake
+        # XcodeGen otherwise writes literal "1.0" / "1" here, ignoring the settings above.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         UIUserInterfaceStyle: Light
         UILaunchScreen:
