@@ -20,6 +20,11 @@ struct OrderDetailView: View {
     @State private var confirmCancel = false
 
     var body: some View {
+        // Deleted while on screen (account deleted, sync removed it): draw nothing.
+        if order.isAlive { content } else { Color.clear }
+    }
+
+    @ViewBuilder private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
@@ -256,8 +261,9 @@ struct OrderDetailView: View {
             context.insert(PendingDeletion(table: "order_photos", rowID: photo.id))
         }
         order.photos.removeAll { $0.id == photo.id }
-        context.delete(photo)
         save()
+        // The tile (and its context menu) may still be on screen; delete once it has gone.
+        SafeDelete.afterClosing { context.delete(photo); try? context.save() }
     }
 
     private func addPhotos(_ items: [PhotosPickerItem]) async {
@@ -317,6 +323,10 @@ struct PhotoTile: View {
     let photo: OrderPhoto
 
     var body: some View {
+        if photo.isAlive { content } else { Color.clear }
+    }
+
+    @ViewBuilder private var content: some View {
         Group {
             if let data = photo.imageData, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFill()

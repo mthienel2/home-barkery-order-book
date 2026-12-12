@@ -297,8 +297,9 @@ struct RecipeEditor: View {
     private func remove(_ item: RecipeItem) {
         context.insert(PendingDeletion(table: "recipe_items", rowID: item.id))
         recipe.items.removeAll { $0.id == item.id }
-        context.delete(item)
         markChanged()
+        // Its row may still be drawing; delete the object once the list has moved on.
+        SafeDelete.afterClosing { context.delete(item); try? context.save() }
     }
 
     private func deleteItems(_ offsets: IndexSet) {
@@ -307,7 +308,7 @@ struct RecipeEditor: View {
             let item = sorted[i]
             context.insert(PendingDeletion(table: "recipe_items", rowID: item.id))
             recipe.items.removeAll { $0.id == item.id }
-            context.delete(item)
+            SafeDelete.afterClosing { context.delete(item); try? context.save() }
         }
         markChanged()
     }
@@ -326,6 +327,11 @@ private struct RecipeItemRow: View {
     var onRemove: () -> Void = {}
 
     var body: some View {
+        // Removed (or deleted by a sync) while the list is still drawing it: draw nothing.
+        if item.isAlive && item.recipe != nil { content } else { Color.clear }
+    }
+
+    @ViewBuilder private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(item.ingredient?.name ?? "Missing ingredient").font(.crumbBodyBold)

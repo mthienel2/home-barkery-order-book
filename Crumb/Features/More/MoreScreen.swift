@@ -247,6 +247,11 @@ struct CustomerDetailView: View {
     @State private var hasBirthday = false
 
     var body: some View {
+        // Deleted while on screen (account deleted, sync removed it): draw nothing.
+        if customer.isAlive { content } else { Color.clear }
+    }
+
+    @ViewBuilder private var content: some View {
         Form {
             Section("Contact") {
                 TextField("Name", text: $customer.name)
