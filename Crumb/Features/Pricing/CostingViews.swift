@@ -195,6 +195,8 @@ struct RecipeEditor: View {
     @Bindable var recipe: Recipe
     /// A recipe that doesn't exist yet: shown in a sheet with Cancel (throw away) and Add.
     var isNew = false
+    /// Called with the new recipe when Add is tapped (the product editor links it right away).
+    var onAdded: (Recipe) -> Void = { _ in }
     @FocusState private var nameFocused: Bool
     @Query(sort: \Ingredient.name) private var ingredients: [Ingredient]
     @Environment(\.modelContext) private var context
@@ -272,7 +274,7 @@ struct RecipeEditor: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { markChanged(); dismiss() }
+                    Button("Add") { markChanged(); onAdded(recipe); dismiss() }
                         .disabled(recipe.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

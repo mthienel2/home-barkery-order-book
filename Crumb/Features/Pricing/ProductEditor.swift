@@ -23,6 +23,7 @@ struct ProductEditor: View {
     @State private var sizeOrder: [UUID] = []     // stable on-screen order (SwiftData shuffles arrays)
     @State private var levelsTouched = false
     @State private var newFlavor = ""
+    @State private var newRecipe: Recipe?
 
     var body: some View {
         // Deleted while still on screen (closing animation): draw nothing.
@@ -70,6 +71,49 @@ struct ProductEditor: View {
                 }
             }
             .onAppear(perform: prepare)
+            .sheet(item: $newRecipe) { r in
+                NavigationStack {
+                    RecipeEditor(recipe: r, isNew: true) { added in useRecipe(added) }
+                }
+                .interactiveDismissDisabled()
+            }
+        }
+    }
+
+    /// A clear way in to recipes: pick one you've built, or build one now and link it.
+    private var recipeChooser: some View {
+        Menu {
+            if !recipes.isEmpty {
+                Section("Your recipes") {
+                    ForEach(recipes) { r in
+                        Button("\(r.name) · \(Money.format(r.batchCost, cents: true)) a batch") { useRecipe(r) }
+                    }
+                }
+            }
+            Button("Build a new recipe", systemImage: "plus") {
+                let r = Recipe(name: "", yieldNote: "")
+                context.insert(r)
+                newRecipe = r
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "book.pages").font(.title3).foregroundStyle(Sprinkles.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(recipes.isEmpty ? "Cost it from a recipe" : "Use one of your recipes").font(.crumbBodyBold)
+                    Text(recipes.isEmpty
+                         ? "Add your ingredients once and the cost stays up to date."
+                         : "\(recipes.count) saved · the cost follows your ingredient prices")
+                        .font(.crumbLabel).foregroundStyle(Sprinkles.muted)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.bold)).foregroundStyle(Sprinkles.muted)
+            }
+            .foregroundStyle(Sprinkles.ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 60)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Sprinkles.card))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Sprinkles.cardShadow, lineWidth: 1.5))
         }
     }
 
@@ -120,19 +164,7 @@ struct ProductEditor: View {
                     ))
                     MoneyQuestionField(label: "Packaging", hint: "Box, board, ribbon", value: $template.packagingCost)
                 }
-                if recipes.isEmpty {
-                    Text("Tip: build recipes in Pricing › Recipes and costs follow your real ingredient prices.")
-                        .font(.crumbLabel).foregroundStyle(Sprinkles.muted)
-                } else {
-                    Menu {
-                        ForEach(recipes) { r in
-                            Button("\(r.name) · \(Money.format(r.batchCost, cents: true)) a batch") { useRecipe(r) }
-                        }
-                    } label: {
-                        Text("Have a recipe in Crumblebake? Use it instead")
-                            .font(.crumbBodyBold).foregroundStyle(Sprinkles.link)
-                    }
-                }
+                recipeChooser
             }
         }
     }
@@ -154,12 +186,13 @@ struct ProductEditor: View {
                 }
             }
             CrumbDivider()
-            if let i = primaryIndex {
-                BatchesStepper(title: "Batches for one", helper: "Two layers? That’s 2.", value: $template.sizeOptions[i].batchMultiplier)
+            if let id = orderedSizeIDs.first {
+                let main = sizeBinding(id)
+                BatchesStepper(title: "Batches for one", helper: "Two layers? That’s 2.", value: main.batchMultiplier)
                 HStack {
                     Text("Ingredients for one")
                     Spacer()
-                    Text(Money.format(recipe.batchCost * template.sizeOptions[i].batchMultiplier, cents: true))
+                    Text(Money.format(recipe.batchCost * main.wrappedValue.batchMultiplier, cents: true))
                 }
                 .font(.crumbBodyBold)
                 .foregroundStyle(Sprinkles.onMint)
@@ -174,8 +207,8 @@ struct ProductEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             QuestionHeader(number: 3, title: "How long are your hands on it?",
                            helper: "Only the time you’re working, not rising, baking or cooling.")
-            if let i = primaryIndex {
-                HoursSlider(hours: $template.sizeOptions[i].laborHours)
+            if let id = orderedSizeIDs.first {
+                HoursSlider(hours: sizeBinding(id).laborHours)
             }
         }
     }
@@ -265,20 +298,23 @@ struct ProductEditor: View {
                       helper: orderedIndices.count > 1
                         ? "Each size gets its own ingredients and hands-on time, and its own price. Packaging and decorating levels are shared."
                         : "Most products need just one. Sell it in 6″ and 8″? Add a size for each. Several of the same thing? Use the quantity when you take the order.") {
-            ForEach(orderedIndices, id: \.self) { i in
-                sizeCard(i, isPrimary: i == primaryIndex)
+            // Keyed by id, never by array position: removing a size shifts positions while the
+            // list is still drawing the old one (CRUMBLEBAKE-IOS-2).
+            ForEach(orderedSizeIDs, id: \.self) { id in
+                sizeCard(id, isPrimary: id == orderedSizeIDs.first)
             }
             Button("+ Add another size", action: addSize)
                 .font(.crumbBodyBold).foregroundStyle(Sprinkles.link)
         }
     }
 
-    private func sizeCard(_ i: Int, isPrimary: Bool) -> some View {
-        let size = template.sizeOptions[i]
+    private func sizeCard(_ id: UUID, isPrimary: Bool) -> some View {
+        let binding = sizeBinding(id)
+        let size = binding.wrappedValue
         let price = bakeries.first.map { PricingEngine.price(template.pricingInput(size: size, designLevel: template.orderedDesignLevels.first, bakery: $0)).price }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                TextField(isPrimary ? "Size name (e.g. 8″ round)" : "Size name (e.g. 6″ round)", text: $template.sizeOptions[i].name)
+                TextField(isPrimary ? "Size name (e.g. 8″ round)" : "Size name (e.g. 6″ round)", text: binding.name)
                     .font(.nunito(17, .black))
                 if let price { Text(Money.format(price)).font(.nunito(18, .black)).foregroundStyle(Sprinkles.onMint) }
                 if !isPrimary {
@@ -295,30 +331,30 @@ struct ProductEditor: View {
                 HStack(alignment: .top, spacing: 12) {
                     if let recipe = template.recipe {
                         VStack(alignment: .leading, spacing: 6) {
-                            BatchesStepper(title: "Batches", helper: "\(Money.format(recipe.batchCost * size.batchMultiplier, cents: true)) of \(recipe.name)", value: $template.sizeOptions[i].batchMultiplier)
+                            BatchesStepper(title: "Batches", helper: "\(Money.format(recipe.batchCost * size.batchMultiplier, cents: true)) of \(recipe.name)", value: binding.batchMultiplier)
                         }
                     } else {
                         MoneyQuestionField(label: "Ingredients", value: Binding(
-                            get: { template.manualIngredientCost * template.sizeOptions[i].batchMultiplier },
+                            get: { template.manualIngredientCost * binding.wrappedValue.batchMultiplier },
                             set: { newCost in
                                 let base = template.manualIngredientCost
-                                template.sizeOptions[i].batchMultiplier = base > 0 ? newCost / base : 1
+                                binding.wrappedValue.batchMultiplier = base > 0 ? newCost / base : 1
                             }
                         ))
                     }
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     FieldLabel(text: "Hands-on time")
-                    HoursSlider(hours: $template.sizeOptions[i].laborHours, compact: true)
+                    HoursSlider(hours: binding.laborHours, compact: true)
                 }
             }
             if template.showsServings {
-                Stepper(value: $template.sizeOptions[i].servings, in: 1...300) {
+                Stepper(value: binding.servings, in: 1...300) {
                     HStack { Text("Serves"); Spacer(); Text("\(size.servings)").font(.crumbBodyBold) }
                 }
             }
             if usesUnitLimits {
-                NumberBox(value: Binding(get: { template.sizeOptions[i].capacityUnits }, set: { template.sizeOptions[i].capacityUnits = $0 ?? 1 }),
+                NumberBox(value: Binding(get: { binding.wrappedValue.capacityUnits }, set: { binding.wrappedValue.capacityUnits = $0 ?? 1 }),
                           title: "Counts toward your daily limit as")
             }
         }
@@ -332,22 +368,23 @@ struct ProductEditor: View {
                 Text("None. Orders won’t ask about decorating.").font(.crumbLabel).foregroundStyle(Sprinkles.muted)
             } else {
                 VStack(spacing: 0) {
-                    ForEach(levelIndices, id: \.self) { i in
+                    ForEach(levelIDs, id: \.self) { id in
+                        let level = levelBinding(id)
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
-                                TextField("Level name", text: $template.designLevels[i].name).font(.nunito(16, .black))
-                                TextField("Example (optional)", text: $template.designLevels[i].example).font(.crumbLabel).foregroundStyle(Sprinkles.muted)
+                                TextField("Level name", text: level.name).font(.nunito(16, .black))
+                                TextField("Example (optional)", text: level.example).font(.crumbLabel).foregroundStyle(Sprinkles.muted)
                             }
-                            NumberBox(value: Binding(get: { template.designLevels[i].extraHours }, set: { template.designLevels[i].extraHours = $0 ?? 0; levelsTouched = true }),
+                            NumberBox(value: Binding(get: { level.wrappedValue.extraHours }, set: { level.wrappedValue.extraHours = $0 ?? 0; levelsTouched = true }),
                                       prefix: "+", suffix: "h", minWidth: 76)
-                            Button(role: .destructive) { removeLevel(template.designLevels[i].id) } label: {
+                            Button(role: .destructive) { removeLevel(id) } label: {
                                 Image(systemName: "minus.circle.fill").foregroundStyle(Sprinkles.danger)
                             }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("Remove \(template.designLevels[i].name)")
+                            .accessibilityLabel("Remove \(level.wrappedValue.name)")
                         }
                         .padding(.vertical, 10)
-                        if i != levelIndices.last { CrumbDivider() }
+                        if id != levelIDs.last { CrumbDivider() }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -402,10 +439,29 @@ struct ProductEditor: View {
     private var primaryIndex: Int? { orderedIndices.first }
     private var primarySize: SizeOption? { primaryIndex.map { template.sizeOptions[$0] } }
 
-    private var levelIndices: [Int] {
-        template.designLevels.indices.sorted {
-            (template.designLevels[$0].extraHours, $0) < (template.designLevels[$1].extraHours, $1)
-        }
+    private var orderedSizeIDs: [UUID] { orderedIndices.map { template.sizeOptions[$0].id } }
+
+    /// Levels cheapest first, by id. Order is fixed while the screen is open so a row doesn't
+    /// jump away while its hours are being typed.
+    @State private var levelOrder: [UUID] = []
+    private var levelIDs: [UUID] {
+        let known = levelOrder.filter { id in template.designLevels.contains { $0.id == id } }
+        let added = template.designLevels.map(\.id).filter { !known.contains($0) }
+        return known + added
+    }
+
+    /// A binding to one size or level by id, safe if it's removed while the list redraws.
+    private func sizeBinding(_ id: UUID) -> Binding<SizeOption> {
+        Binding(
+            get: { template.sizeOptions.first { $0.id == id } ?? SizeOption(id: id, name: "", servings: 1, batchMultiplier: 1, laborHours: 1) },
+            set: { new in if let i = template.sizeOptions.firstIndex(where: { $0.id == id }) { template.sizeOptions[i] = new } }
+        )
+    }
+    private func levelBinding(_ id: UUID) -> Binding<DesignLevelOption> {
+        Binding(
+            get: { template.designLevels.first { $0.id == id } ?? DesignLevelOption(id: id, name: "", example: "", extraHours: 0) },
+            set: { new in if let i = template.designLevels.firstIndex(where: { $0.id == id }) { template.designLevels[i] = new } }
+        )
     }
 
     private var usesUnitLimits: Bool { capacityRules.contains { $0.limitUnits != nil } }
@@ -415,6 +471,7 @@ struct ProductEditor: View {
             template.sizeOptions = [SizeOption(name: "Standard", servings: 12, batchMultiplier: 1, laborHours: template.baseLaborHours)]
         }
         if sizeOrder.isEmpty { sizeOrder = template.orderedSizes.map(\.id) }
+        if levelOrder.isEmpty { levelOrder = template.orderedDesignLevels.map(\.id) }
         // Typed costs are entered for the main size, so make it the 1× size.
         if template.recipe == nil, let i = primaryIndex {
             let m = template.sizeOptions[i].batchMultiplier
