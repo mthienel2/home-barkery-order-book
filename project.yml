@@ -30,6 +30,9 @@ packages:
   RevenueCat:
     url: https://github.com/RevenueCat/purchases-ios-spm
     from: "5.0.0"
+  Patch:
+    url: https://github.com/patch-release/patch-swift
+    from: "1.8.0"
 
 targets:
   Crumb:
@@ -49,6 +52,8 @@ targets:
         product: PostHog
       - package: RevenueCat
         product: RevenueCat
+      - package: Patch
+        product: PatchSDK
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mthienel.crumblebake
@@ -100,6 +105,7 @@ targets:
         PostHogAPIKey: $(POSTHOG_API_KEY)
         PostHogHost: $(POSTHOG_HOST)
         RevenueCatAPIKey: $(REVENUECAT_API_KEY)
+        PatchAppKey: $(PATCH_APP_KEY)
 
   CrumbTests:
     type: bundle.unit-test

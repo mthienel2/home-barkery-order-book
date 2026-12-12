@@ -38,5 +38,11 @@ xcodebuild -quiet -exportArchive \
   -exportPath build/export \
   -allowProvisioningUpdates
 
+# Tell Patch about this exact build, so over-the-air fixes can target it.
+if command -v patchcli >/dev/null && [ -f .Patch.yml ]; then
+  step "Registering this build with Patch"
+  patchcli fingerprint register || echo "warning: Patch fingerprint registration failed; run 'patchcli fingerprint register' before releasing a fix for this build"
+fi
+
 step "Done: $VERSION ($BUILD) is uploaded. TestFlight will email you when it's processed (10–30 min)."
 echo "The archive is also in Xcode's Organizer."

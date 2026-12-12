@@ -12,6 +12,7 @@ Package.resolved
 Crumb/Info.plist
 # Secrets
 Config/Secrets.xcconfig
+.Patch.yml
 supabase/.temp/
 .env
 .DS_Store

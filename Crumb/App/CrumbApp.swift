@@ -9,6 +9,7 @@ struct CrumbApp: App {
 
     init() {
         Telemetry.start()
+        PatchUpdates.configure()
         KeyboardAssist.shared.start()
         do {
             container = try ModelContainer(for: Schema(CrumbSchema.models))
@@ -29,6 +30,7 @@ struct CrumbApp: App {
             RootView()
                 .environment(sync)
                 .environment(subscriptions)
+                .task { await PatchUpdates.start() }
                 .task { await subscriptions.start() }
                 .task { await sync.start(container: container) }
         }
