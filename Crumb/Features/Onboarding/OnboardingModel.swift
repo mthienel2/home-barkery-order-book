@@ -64,6 +64,7 @@ final class OnboardingModel {
     /// The bake priced on screen 7, with typical starting numbers.
     enum PriceItem: String, CaseIterable, Identifiable {
         case layer8 = "8″ layer cake", cake6 = "6″ cake", cookies = "Dozen cookies", cupcakes = "Dozen cupcakes", sourdough = "Sourdough loaf"
+        case pie = "9″ fruit pie", rolls = "Dozen cinnamon rolls", macarons = "Dozen macarons", custom = "Something else"
         var id: String { rawValue }
 
         var defaults: (hours: Double, materials: Double) {
@@ -73,6 +74,10 @@ final class OnboardingModel {
             case .cookies: (2.5, 10)
             case .cupcakes: (2, 12)
             case .sourdough: (0.25, 4)   // hands-on time per loaf when baking a batch
+            case .pie: (1.5, 11)
+            case .rolls: (1.5, 10)
+            case .macarons: (2.5, 9)
+            case .custom: (1, 8)
             }
         }
 
@@ -84,6 +89,10 @@ final class OnboardingModel {
             case .cookies: ("Decorated sugar cookies", "Dozen")
             case .cupcakes: ("Cupcakes", "Dozen cupcakes")
             case .sourdough: ("Sourdough loaf", "Loaf")
+            case .pie: ("Fruit pie", "9″ pie")
+            case .rolls: ("Cinnamon rolls", "Dozen")
+            case .macarons: ("Macarons", "Dozen")
+            case .custom: ("", "Standard")   // built from what they type, see apply()
             }
         }
 
@@ -94,15 +103,24 @@ final class OnboardingModel {
             case .cookies: "dozen cookies"
             case .cupcakes: "dozen cupcakes"
             case .sourdough: "loaf"
+            case .pie: "pie"
+            case .rolls: "dozen rolls"
+            case .macarons: "dozen macarons"
+            case .custom: "bake"
             }
         }
 
         static func options(for types: Set<Seed.BakeType>) -> [PriceItem] {
             var items: [PriceItem] = []
-            if types.isEmpty || types.contains(.cakes) { items += [.layer8, .cake6] }
+            if types.contains(.cakes) { items += [.layer8, .cake6] }
             if types.contains(.cookies) { items.append(.cookies) }
             if types.contains(.cupcakes) { items.append(.cupcakes) }
             if types.contains(.bread) { items.append(.sourdough) }
+            if types.contains(.pies) { items.append(.pie) }
+            if types.contains(.pastries) { items.append(.rolls) }
+            if types.contains(.treats) { items.append(.macarons) }
+            if types.isEmpty { items = [.layer8, .cake6] }
+            items.append(.custom)   // anyone can price their own bake
             return items
         }
     }
@@ -117,6 +135,8 @@ final class OnboardingModel {
     var goal: Goal?
     var monthlyGoalText = ""
     private(set) var priceItem: PriceItem = .layer8
+    /// What they call their bake when they pick "Something else".
+    var customBakeName = ""
     var currentPriceText = ""
     var hours: Double = 3.5
     var materials: Double = 18
@@ -132,6 +152,12 @@ final class OnboardingModel {
     var marginPct: Decimal = 0.20
     var overhead: Decimal = 3
     var roundingStep: Decimal = 5
+
+    private var customName: String { customBakeName.trimmingCharacters(in: .whitespaces) }
+    /// "8″ cake", "dozen macarons", or what they typed for their own bake.
+    var priceNoun: String { priceItem == .custom ? (customName.isEmpty ? "bake" : customName.lowercased()) : priceItem.noun }
+    /// "8″ layer cake", or their own bake's name.
+    var priceItemTitle: String { priceItem == .custom ? (customName.isEmpty ? "Your bake" : customName) : priceItem.rawValue }
 
     /// Picks the bake to price and resets the sliders to its typical numbers.
     func selectPriceItem(_ item: PriceItem) {
@@ -235,6 +261,23 @@ final class OnboardingModel {
         if templates.isEmpty {
             for t in Seed.starterTemplates(for: Array(bakeTypes)) { context.insert(t); templates.append(t) }
         }
+        // Their own bake: a product of its own, from what they typed.
+        if priceItem == .custom {
+            let name = customName.isEmpty ? "My bake" : customName
+            let t = templates.first { $0.name == name } ?? {
+                let t = ProductTemplate(name: name, category: "other", baseLaborHours: hoursDecimal, packagingCost: 0,
+                                        sizeOptions: [SizeOption(name: "Standard", servings: 1, batchMultiplier: 1, laborHours: hoursDecimal)],
+                                        designLevels: [], manualIngredientCost: materialsDecimal)
+                context.insert(t)
+                return t
+            }()
+            t.updatedAt = .now
+            t.needsSync = true
+            try? context.save()
+            savePersonalization()
+            return
+        }
+
         // Make sure the bake they priced exists, and carries their hours and costs.
         let target = priceItem.template
         let template = templates.first { $0.name == target.name } ?? {
@@ -264,12 +307,12 @@ final class OnboardingModel {
         let where_ = [firstTracking?.phrase, secondTracking?.phrase].compactMap { $0 }.joined(separator: " and ")
         let p = PaywallPersonal(
             confirmedTomorrow: (volume ?? .some).limits.day,
-            bakeNoun: priceItem.noun,
+            bakeNoun: priceNoun,
             wageText: Self.wage(chosenWage),
             priceLine: currentPrice.map { cur in
                 isUndercharging && useSuggestedPrice
-                    ? "Your \(priceItem.noun) is \(Self.money(suggestedPrice)) now, not \(Self.money(cur))"
-                    : "Your \(priceItem.noun) is priced to pay you"
+                    ? "Your \(priceNoun) is \(Self.money(suggestedPrice)) now, not \(Self.money(cur))"
+                    : "Your \(priceNoun) is priced to pay you"
             } ?? "Every bake priced to pay you",
             beforeOrders: where_.isEmpty ? "Digging back through old messages at midnight" : "Digging through \(where_) at midnight",
             beforePrice: currentPrice.map { "Guessing \(Self.money($0)) and hoping it covers butter" } ?? "Guessing a price and hoping it covers butter"

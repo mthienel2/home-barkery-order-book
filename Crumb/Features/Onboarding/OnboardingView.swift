@@ -105,7 +105,7 @@ struct OnboardingView: View {
                     .disabled(model.currentPrice == nil)
             case .reveal:
                 if model.isUndercharging {
-                    Button("Use \(OnboardingModel.money(model.suggestedPrice)) for this \(model.priceItem.noun)") {
+                    Button("Use \(OnboardingModel.money(model.suggestedPrice)) for this \(model.priceNoun)") {
                         model.useSuggestedPrice = true
                         go(1)
                     }
@@ -306,6 +306,13 @@ struct OnboardingView: View {
                     Chip(title: item.rawValue, isSelected: model.priceItem == item) { model.selectPriceItem(item) }
                 }
             }
+            if model.priceItem == .custom {
+                VStack(alignment: .leading, spacing: 6) {
+                    FieldLabel(text: "What is it?")
+                    CrumbTextField(placeholder: "e.g. Cake pops, cheesecake, empanadas", text: $model.customBakeName)
+                        .focused($focused)
+                }
+            }
             VStack(alignment: .leading, spacing: 6) {
                 FieldLabel(text: "What do you charge for it now?")
                 MoneyField(placeholder: "65", text: $model.currentPriceText, large: true).focused($focused)
@@ -386,7 +393,7 @@ struct OnboardingView: View {
 
     private var extraLine: AttributedString {
         let n = (model.volume ?? .some).exampleOrdersPerWeek
-        var s = AttributedString("If \(n == 1 ? "one" : "two") of your weekly orders were this \(model.priceItem.noun), that’s about ")
+        var s = AttributedString("If \(n == 1 ? "one" : "two") of your weekly orders were this \(model.priceNoun), that’s about ")
         var amount = AttributedString("\(OnboardingModel.money(model.extraPerMonth)) more a month")
         amount.foregroundColor = Sprinkles.accent
         amount.font = .nunito(15, .black)
@@ -466,7 +473,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 14) {
             OnbHeading(title: "Let Crumblebake do the chasing", subtitle: "We’ll nudge you, never your customers. You decide what to send.")
             ReminderPreview(title: "Balance due",
-                            message: "Maya R. owes \(Money.format(DepositCalculator.deposit(total: model.chosenPrice, pct: 0.5))) for Saturday’s \(model.priceItem.noun).",
+                            message: "Maya R. owes \(Money.format(DepositCalculator.deposit(total: model.chosenPrice, pct: 0.5))) for Saturday’s \(model.priceNoun).",
                             when: "Wed 9:00")
             ReminderPreview(title: "Pickup tomorrow", message: "Jordan K. · Dozen sugar cookies at 3:30 PM.", when: "Fri 6:00")
             ReminderPreview(title: "Deposit not in yet", message: "Sam W. hasn’t paid the $120 deposit for the two-tier cake.", when: "Thu 9:00")
@@ -505,10 +512,10 @@ struct OnboardingView: View {
         let wage = OnboardingModel.wage(model.chosenWage)
         if model.useSuggestedPrice, model.isUndercharging, let cur = model.currentPrice, let curWage = model.currentWage {
             let before = curWage > 0 ? OnboardingModel.wage(curWage) : "nothing"
-            rows.append(ReadyRow(title: "\(model.priceItem.rawValue) priced at \(OnboardingModel.money(model.suggestedPrice))",
+            rows.append(ReadyRow(title: "\(model.priceItemTitle) priced at \(OnboardingModel.money(model.suggestedPrice))",
                                  detail: "Pays you \(wage), up from \(before) at \(OnboardingModel.money(cur))"))
         } else {
-            rows.append(ReadyRow(title: "\(model.priceItem.rawValue) costed", detail: "Your real hours and costs, ready to quote"))
+            rows.append(ReadyRow(title: "\(model.priceItemTitle) costed", detail: "Your real hours and costs, ready to quote"))
         }
         let limits = (model.volume ?? .some).limits
         rows.append(ReadyRow(title: "Up to \(limits.day) orders a day, \(limits.week) a week", detail: "Crumblebake warns you before you overbook"))
@@ -707,6 +714,10 @@ extension Seed.BakeType {
         case .cookies: return "Sugar cookies, sets, favors"
         case .cupcakes: return "Dozens, boxes, platters"
         case .bread: return "Loaves, focaccia, bagels"
+        case .pies: return "Fruit pies, cream pies, tarts, quiche"
+        case .pastries: return "Cinnamon rolls, croissants, scones"
+        case .treats: return "Brownies, macarons, cake pops, bars"
+        case .other: return "Cheesecakes, donuts, anything else"
         }
     }
 
@@ -716,6 +727,10 @@ extension Seed.BakeType {
         case .cookies: return "cookies"
         case .cupcakes: return "cupcakes"
         case .bread: return "bread"
+        case .pies: return "pies"
+        case .pastries: return "pastries"
+        case .treats: return "treats"
+        case .other: return "your own bakes"
         }
     }
 }

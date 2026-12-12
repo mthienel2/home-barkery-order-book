@@ -22,6 +22,10 @@ enum Seed {
         case cookies = "Decorated cookies"
         case cupcakes = "Cupcakes & dessert boxes"
         case bread = "Sourdough & bread"
+        case pies = "Pies & tarts"
+        case pastries = "Pastries & rolls"
+        case treats = "Treats"
+        case other = "Something else"
         var id: String { rawValue }
     }
 
@@ -38,6 +42,10 @@ enum Seed {
             case .cookies: picks += cookies
             case .cupcakes: picks += [cupcakes(), dessertBox()]
             case .bread: picks += [sourdough()]
+            case .pies: picks += [fruitPie()]
+            case .pastries: picks += [cinnamonRolls()]
+            case .treats: picks += [macarons()]
+            case .other: break   // they price their own bake in onboarding
             }
         }
         // Mixed bakers get one of each kind first, then fill up to three.
@@ -51,7 +59,37 @@ enum Seed {
 
     /// Every starter template, for looking one up by name.
     static func allStarterTemplates() -> [ProductTemplate] {
-        starterTemplates() + [cupcakes(), dessertBox(), sourdough()]
+        starterTemplates() + [cupcakes(), dessertBox(), sourdough(), fruitPie(), cinnamonRolls(), macarons()]
+    }
+
+    static func fruitPie() -> ProductTemplate {
+        ProductTemplate(
+            name: "Fruit pie", category: "pies", baseLaborHours: Decimal(string: "1.5")!, packagingCost: 2,
+            sizeOptions: [SizeOption(name: "9″ pie", servings: 8, batchMultiplier: 1, laborHours: Decimal(string: "1.5")!, capacityUnits: Decimal(string: "0.5")!)],
+            flavorOptions: ["Apple", "Cherry", "Blueberry", "Pumpkin"],
+            designLevels: [],
+            manualIngredientCost: 9
+        )
+    }
+
+    static func cinnamonRolls() -> ProductTemplate {
+        ProductTemplate(
+            name: "Cinnamon rolls", category: "pastries", baseLaborHours: Decimal(string: "1.5")!, packagingCost: 2,
+            sizeOptions: [SizeOption(name: "Dozen", servings: 12, batchMultiplier: 1, laborHours: Decimal(string: "1.5")!, capacityUnits: Decimal(string: "0.5")!)],
+            flavorOptions: ["Classic", "Pecan", "Cream cheese icing"],
+            designLevels: [],
+            manualIngredientCost: 8
+        )
+    }
+
+    static func macarons() -> ProductTemplate {
+        ProductTemplate(
+            name: "Macarons", category: "treats", baseLaborHours: Decimal(string: "2.5")!, packagingCost: 3,
+            sizeOptions: [SizeOption(name: "Dozen", servings: 12, batchMultiplier: 1, laborHours: Decimal(string: "2.5")!, capacityUnits: Decimal(string: "0.5")!)],
+            flavorOptions: ["Vanilla", "Raspberry", "Pistachio", "Chocolate"],
+            designLevels: [],
+            manualIngredientCost: 6
+        )
     }
 
     static func cupcakes() -> ProductTemplate {

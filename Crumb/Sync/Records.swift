@@ -83,6 +83,8 @@ struct ProductRecord: Codable {
     var show_price: Bool
     var min_lead_days: Int
     var is_public: Bool
+    var asks_servings: Bool
+    var asks_filling: Bool
     var updated_at: Date
 
     @MainActor init(_ p: ProductTemplate, bakery: UUID) {
@@ -91,12 +93,14 @@ struct ProductRecord: Codable {
         recipe_id = p.recipe?.id
         size_options = p.sizeOptions; flavor_options = p.flavorOptions; design_levels = p.designLevels
         show_price = p.showPrice; min_lead_days = p.minLeadDays; is_public = p.isPublic; updated_at = p.updatedAt
+        asks_servings = p.asksServings; asks_filling = p.asksFilling
     }
 
     @MainActor func apply(to p: ProductTemplate) {
         p.name = name; p.category = category; p.baseLaborHours = base_labor_h; p.packagingCost = packaging_cost
         p.manualIngredientCost = manual_ingredient_cost; p.sizeOptions = size_options; p.flavorOptions = flavor_options
         p.designLevels = design_levels; p.showPrice = show_price; p.minLeadDays = min_lead_days; p.isPublic = is_public
+        p.asksServings = asks_servings; p.asksFilling = asks_filling
         p.updatedAt = updated_at; p.needsSync = false
     }
 }

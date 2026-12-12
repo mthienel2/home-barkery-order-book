@@ -300,8 +300,9 @@ extension ProductTemplate {
 
     /// Product types the editor offers; they decide the order form's heading, servings and filling.
     static let categories: [(id: String, title: String)] = [
-        ("cake", "Cake"), ("cupcakes", "Cupcakes"), ("cookies", "Cookies"),
-        ("bread", "Bread"), ("boxes", "Dessert box"), ("other", "Other"),
+        ("cake", "Cake"), ("cupcakes", "Cupcakes"), ("cookies", "Cookies"), ("bread", "Bread"),
+        ("pies", "Pies & tarts"), ("pastries", "Pastries"), ("treats", "Treats"),
+        ("boxes", "Dessert box"), ("other", "Other"),
     ]
 
     /// Removes the product here and, on the next sync, from Supabase. Orders keep their own copy of

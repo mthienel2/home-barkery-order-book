@@ -86,6 +86,16 @@ struct ProductEditor: View {
                     Chip(title: c.title, isSelected: template.category == c.id) { setCategory(c.id) }
                 }
             }
+            if template.category == "other" {
+                VStack(spacing: 4) {
+                    Toggle("Ask how many it serves", isOn: $template.asksServings)
+                    Toggle("Ask for a filling", isOn: $template.asksFilling)
+                }
+                .font(.crumbBody)
+                .tint(Sprinkles.accent)
+                .crumbCard(vertical: 8, horizontal: 16)
+                Text("Choose what the order form asks for this product.").font(.crumbLabel).foregroundStyle(Sprinkles.muted)
+            }
         }
     }
 

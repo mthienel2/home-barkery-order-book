@@ -603,11 +603,14 @@ extension ProductTemplate {
         case "cupcakes": "Cupcakes"
         case "bread": "Bread"
         case "boxes": "Dessert box"
+        case "pies": "Pie or tart"
+        case "pastries": "Pastries"
+        case "treats": "Treats"
         default: "What they’re ordering"
         }
     }
     /// "Serves 12" makes sense for a cake, not for "1 loaf" or "Dozen".
-    var showsServings: Bool { ["cake", "cupcakes", "boxes"].contains(category) }
+    var showsServings: Bool { ["cake", "cupcakes", "boxes", "pies"].contains(category) || (category == "other" && asksServings) }
     /// Only cakes and cupcakes get a filling.
-    var hasFillings: Bool { ["cake", "cupcakes"].contains(category) }
+    var hasFillings: Bool { ["cake", "cupcakes", "pies"].contains(category) || (category == "other" && asksFilling) }
 }

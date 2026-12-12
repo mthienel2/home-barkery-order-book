@@ -233,6 +233,9 @@ final class ProductTemplate {
     var isPublic: Bool
     /// Fallback when there is no recipe yet: cost of one batch of ingredients.
     var manualIngredientCost: Decimal
+    /// For "Other" products: whether the order form asks for servings / a filling.
+    var asksServings: Bool = false
+    var asksFilling: Bool = false
     var updatedAt: Date
     var needsSync: Bool
 
