@@ -259,7 +259,7 @@ struct NewOrderView: View {
     private var notesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             FieldLabel(text: "Design notes")
-            CrumbTextField(placeholder: "Pink drip, “Happy 30th”…", text: $designNotes, axis: .vertical)
+            CrumbTextField(placeholder: "Colors, lettering, theme, packaging…", text: $designNotes, axis: .vertical)
             FieldLabel(text: "Private notes")
             CrumbTextField(placeholder: "Only you see these", text: $internalNotes, axis: .vertical)
         }

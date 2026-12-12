@@ -476,7 +476,7 @@ struct OnboardingView: View {
                             message: "Maya R. owes \(Money.format(DepositCalculator.deposit(total: model.chosenPrice, pct: 0.5))) for Saturday’s \(model.priceNoun).",
                             when: "Wed 9:00")
             ReminderPreview(title: "Pickup tomorrow", message: "Jordan K. · Dozen sugar cookies at 3:30 PM.", when: "Fri 6:00")
-            ReminderPreview(title: "Deposit not in yet", message: "Sam W. hasn’t paid the $120 deposit for the two-tier cake.", when: "Thu 9:00")
+            ReminderPreview(title: "Deposit not in yet", message: "Sam W. hasn’t paid the $120 deposit for Saturday’s \(model.priceNoun).", when: "Thu 9:00")
             Text("Next, iPhone will ask to allow notifications. You can turn them off in Settings anytime.")
                 .font(.crumbLabel).foregroundStyle(Sprinkles.muted)
         }

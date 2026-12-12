@@ -116,7 +116,7 @@ struct MoreScreen: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Get your own shop page").font(.nunito(17, .black))
-                    Text("Storefront tier · instant cake quotes").font(.crumbLabel).opacity(0.9)
+                    Text("Storefront tier · instant quotes").font(.crumbLabel).opacity(0.9)
                 }
                 Spacer()
                 Text("Soon").font(.crumbPill).padding(.horizontal, 10).padding(.vertical, 4)
@@ -264,7 +264,7 @@ struct CustomerDetailView: View {
                     DatePicker("Birthday", selection: Binding(get: { customer.birthday ?? .now }, set: { customer.birthday = $0 }), displayedComponents: .date)
                 }
             } header: { Text("Birthday") } footer: {
-                Text("Get a reminder a week before their birthday, a good time to offer a cake.")
+                Text("Get a reminder a week before their birthday, a good time to offer a treat.")
             }
             Section("Notes") { TextField("Only you see these", text: $customer.notes, axis: .vertical) }
             Section("Orders · \(Money.format(customer.totalSpent)) spent") {
@@ -399,7 +399,7 @@ struct CapacitySettingsView: View {
             } header: { Text("Capacity units (optional)") } footer: {
                 FieldHints([
                     ("When to use", "If some orders are much bigger than others, count them by size instead of one each."),
-                    ("How", "Give each product size a number in Edit product: a regular cake 1, a two-tier 2, a dozen cookies 0.5. Then set how many units fit in a day."),
+                    ("How", "Give each product size a number in Edit product: a regular cake or pie 1, a two-tier cake 2, a dozen cookies or rolls 0.5. Then set how many units fit in a day."),
                 ])
             }
         }
