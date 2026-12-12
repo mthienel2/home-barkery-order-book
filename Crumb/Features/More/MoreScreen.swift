@@ -366,6 +366,7 @@ struct BusinessProfileView: View {
     @Environment(\.isReadOnly) private var isReadOnly
     @Bindable var bakery: Bakery
     @State private var logoItem: PhotosPickerItem?
+    @State private var showRemoveLogo = false
 
     var body: some View {
         Form {
@@ -373,7 +374,18 @@ struct BusinessProfileView: View {
                 TextField("Bakery name (e.g. Sweets by Sam)", text: $bakery.name)
                 TextField("City", text: $bakery.city)
                 TextField("Short bio (optional)", text: $bakery.bio, axis: .vertical)
-                PhotosPicker(bakery.logoData == nil ? "Add logo" : "Change logo", selection: $logoItem, matching: .images)
+                HStack(spacing: 14) {
+                    if let data = bakery.logoData, let img = UIImage(data: data) {
+                        Image(uiImage: img).resizable().scaledToFill()
+                            .frame(width: 48, height: 48)
+                            .clipShape(Circle())
+                    }
+                    PhotosPicker(bakery.logoData == nil ? "Add logo" : "Change logo", selection: $logoItem, matching: .images)
+                }
+                if bakery.logoData != nil {
+                    Button("Remove logo", role: .destructive) { showRemoveLogo = true }
+                        .foregroundStyle(Sprinkles.danger)
+                }
             } header: { Text("Bakery") } footer: {
                 FieldHints([("Shown on", "the top of your quotes, invoices and receipts, and at the end of payment requests.")])
             }
@@ -405,7 +417,14 @@ struct BusinessProfileView: View {
                 if let data = try? await item?.loadTransferable(type: Data.self) {
                     bakery.logoData = ImageDownscaler.jpeg(from: data, maxDimension: 512)
                 }
+                logoItem = nil   // so picking the same photo again still works
             }
+        }
+        .alert("Remove your logo?", isPresented: $showRemoveLogo) {
+            Button("Remove", role: .destructive) { bakery.logoData = nil }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your quotes, invoices and receipts will show just your bakery name. You can add a logo again any time.")
         }
         .onDisappear { bakery.updatedAt = .now; bakery.needsSync = true }
     }
