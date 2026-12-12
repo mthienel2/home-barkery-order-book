@@ -188,9 +188,54 @@ struct ProductsListView: View {
 
 // MARK: - Customers
 
+/// Add a customer without taking an order (e.g. a regular, or to save a birthday).
+struct NewCustomerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @State private var name = ""
+    @State private var phone = ""
+    @State private var email = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $name).textContentType(.name)
+                    TextField("Phone (optional)", text: $phone).keyboardType(.phonePad)
+                    TextField("Email (optional)", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                } footer: {
+                    if name.trimmingCharacters(in: .whitespaces).isEmpty {
+                        MissingHint("Add a name to save them.")
+                    } else {
+                        Text("You can add allergies and a birthday on their page.")
+                    }
+                }
+            }
+            .font(.crumbBody)
+            .scrollContentBackground(.hidden)
+            .background(Sprinkles.background)
+            .navigationTitle("New customer")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") {
+                        context.insert(Customer(name: name.trimmingCharacters(in: .whitespaces), phone: phone, email: email))
+                        try? context.save()
+                        dismiss()
+                    }
+                    .fontWeight(.black)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
 struct CustomersView: View {
     @Query(sort: \Customer.name) private var customers: [Customer]
     @State private var search = ""
+    @State private var showNew = false
 
     var body: some View {
         List {
@@ -216,12 +261,28 @@ struct CustomersView: View {
                 }
             }
         }
+        .overlay {
+            if customers.isEmpty {
+                ContentUnavailableView {
+                    Label("No customers yet", systemImage: "person.2")
+                } description: {
+                    Text("They’re added when you take an order, or tap + to add one now.")
+                }
+            }
+        }
         .searchable(text: $search)
         .font(.crumbBody)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(Sprinkles.background)
         .navigationTitle("Customers")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { showNew = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Add customer")
+            }
+        }
+        .sheet(isPresented: $showNew) { NewCustomerSheet() }
     }
 
     private var filtered: [Customer] {

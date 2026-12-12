@@ -49,6 +49,8 @@ struct IngredientsList: View {
 
 struct IngredientEditor: View {
     let ingredient: Ingredient?
+    /// Called with the saved ingredient (a recipe adding a brand-new one uses it right away).
+    var onSaved: (Ingredient) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @State private var name = ""
@@ -128,6 +130,7 @@ struct IngredientEditor: View {
         target.updatedAt = .now
         target.needsSync = true
         try? context.save()
+        onSaved(target)
         dismiss()
     }
 }
@@ -202,6 +205,7 @@ struct RecipeEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isReadOnly) private var isReadOnly
+    @State private var showNewIngredient = false
     @State private var confirmDelete = false
 
     var body: some View {
@@ -225,18 +229,22 @@ struct RecipeEditor: View {
                     RecipeItemRow(item: item, ingredients: ingredients) { remove(item) }
                 }
                 .onDelete(perform: deleteItems)
-                if ingredients.isEmpty {
-                    Text("Add ingredients first (Pricing › Ingredients).").foregroundStyle(Sprinkles.muted)
-                } else {
-                    Menu("Add ingredient") {
-                        ForEach(ingredients) { ing in
-                            Button(ing.name) {
-                                let unit = Units.weight[ing.purchaseUnit] != nil ? "g" : (Units.volume[ing.purchaseUnit] != nil ? "cup" : ing.purchaseUnit)
-                                recipe.items.append(RecipeItem(ingredient: ing, qty: 1, unit: unit))
-                                markChanged()
-                            }
+                // Always offered: pick a saved ingredient, or create one here and it's added.
+                Menu {
+                    if !ingredients.isEmpty {
+                        Section("Your ingredients") {
+                            ForEach(ingredients) { ing in Button(ing.name) { addItem(ing) } }
                         }
                     }
+                    Button("New ingredient", systemImage: "plus") { showNewIngredient = true }
+                } label: {
+                    Label("Add ingredient", systemImage: "plus.circle.fill")
+                        .font(.crumbBodyBold)
+                        .foregroundStyle(Sprinkles.link)
+                }
+                if ingredients.isEmpty {
+                    Text("No ingredients saved yet. Tap Add ingredient › New ingredient and enter it the way you buy it, like $4.50 for 5 lb of flour.")
+                        .font(.crumbLabel).foregroundStyle(Sprinkles.muted)
                 }
             } header: { Text("Ingredients") } footer: {
                 Text("Tap − to remove an ingredient. Units convert automatically within weight (g, oz, lb…) or volume (cup, tbsp…).")
@@ -279,6 +287,7 @@ struct RecipeEditor: View {
                 }
             }
         }
+        .sheet(isPresented: $showNewIngredient) { IngredientEditor(ingredient: nil) { addItem($0) } }
         .onAppear { if isNew { nameFocused = true } }
         .onDisappear { if !isNew { markChanged() } }
         .alert("Delete \(recipe.name)?", isPresented: $confirmDelete) {
@@ -292,6 +301,12 @@ struct RecipeEditor: View {
                 }
             }
         } message: { Text("Products using it go back to a typed-in ingredient cost.") }
+    }
+
+    private func addItem(_ ing: Ingredient) {
+        let unit = Units.weight[ing.purchaseUnit] != nil ? "g" : (Units.volume[ing.purchaseUnit] != nil ? "cup" : ing.purchaseUnit)
+        recipe.items.append(RecipeItem(ingredient: ing, qty: 1, unit: unit))
+        markChanged()
     }
 
     private func remove(_ item: RecipeItem) {

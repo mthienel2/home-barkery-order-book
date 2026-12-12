@@ -144,6 +144,20 @@ struct OrderDetailView: View {
                         .contextMenu {
                             Button("Remove photo", systemImage: "trash", role: .destructive) { removePhoto(photo) }
                         }
+                        .overlay(alignment: .topTrailing) {
+                            if !isReadOnly {
+                                // Visible remove button (the long-press menu still works too).
+                                Button { removePhoto(photo) } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.title3)
+                                        .symbolRenderingMode(.palette)
+                                        .foregroundStyle(.white, Sprinkles.ink.opacity(0.7))
+                                        .frame(width: 44, height: 44)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Remove photo")
+                            }
+                        }
                 }
                 if order.photos.count < 6 && !isReadOnly {
                     PhotosPicker(selection: $photoItems, maxSelectionCount: 6 - order.photos.count, matching: .images) {

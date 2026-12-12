@@ -317,7 +317,20 @@ struct NewOrderView: View {
                 }
             }
             HStack {
-                Text("Deposit \(NSDecimalNumber(decimal: depositPct * 100).intValue)%").font(.crumbBody)
+                // Tap to change the deposit for this order (the default is in Settings › Deposits).
+                Menu {
+                    ForEach([0, 25, 30, 50, 75, 100], id: \.self) { pct in
+                        Button(pct == 0 ? "No deposit" : "\(pct)%") { depositPct = Decimal(pct) / 100 }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(depositPct == 0 ? "No deposit" : "Deposit \(NSDecimalNumber(decimal: depositPct * 100).intValue)%")
+                        Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.bold))
+                    }
+                    .font(.crumbBodyBold)
+                    .foregroundStyle(Sprinkles.onMint)
+                }
+                .accessibilityHint("Changes the deposit for this order")
                 Spacer()
                 Text(Money.format(deposit)).font(.crumbBodyBold)
             }
@@ -555,11 +568,25 @@ struct ProductPicker: View {
     let templates: [ProductTemplate]
     var onPick: (ProductTemplate, SizeOption?) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @State private var newProduct: ProductTemplate?
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(templates) { t in
+                Section {
+                    // Selling something new? Set it up without leaving the order.
+                    Button {
+                        let t = ProductTemplate(name: "", sizeOptions: [SizeOption(name: "Standard", servings: 12, batchMultiplier: 1, laborHours: 2)])
+                        context.insert(t)
+                        newProduct = t
+                    } label: {
+                        Label("New product", systemImage: "plus.circle.fill").font(.crumbBodyBold).foregroundStyle(Sprinkles.link)
+                    }
+                } footer: {
+                    if shown.isEmpty { Text("You haven’t set up any products yet. Add one and it’s priced for you.") }
+                }
+                ForEach(shown) { t in
                     Section(t.name) {
                         if t.sizeOptions.isEmpty {
                             row(t, nil, title: t.name, detail: nil)
@@ -577,7 +604,21 @@ struct ProductPicker: View {
             .navigationTitle("Product")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .sheet(item: $newProduct) { t in
+                ProductEditor(template: t, isNew: true) { added in
+                    if added {
+                        onPick(t, t.orderedSizes.first)
+                        dismiss()
+                    }
+                }
+                .interactiveDismissDisabled()
+            }
         }
+    }
+
+    /// Saved products only: not the one being set up, nor one just deleted.
+    private var shown: [ProductTemplate] {
+        templates.filter { $0.isAlive && $0.id != newProduct?.id && !$0.name.isEmpty }
     }
 
     private func row(_ t: ProductTemplate, _ s: SizeOption?, title: String, detail: String?) -> some View {
